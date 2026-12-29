@@ -51,8 +51,9 @@ html,body{margin:0;height:100%;background:#1a1424;overflow:hidden;overscroll-beh
 #dash.down{background:#ffd23a;transform:scale(.95)}
 #back{position:fixed;left:max(1vw,env(safe-area-inset-left));bottom:max(1.2vh,env(safe-area-inset-bottom));display:none;z-index:5;
   font:inherit;font-weight:700;font-size:min(3vw,3vh);padding:.3em .9em;border-radius:999px;border:.14em solid #fff;background:rgba(80,40,120,.7);color:#fff;cursor:pointer}
-body.play #back,body.play #plane{display:block}
-#plane{position:fixed;left:max(1vw,env(safe-area-inset-left));bottom:calc(max(1.2vh,env(safe-area-inset-bottom)) + 9vh);display:none;z-index:5;font:inherit;font-weight:700;font-size:min(3vw,3vh);padding:.3em .9em;border-radius:999px;border:.14em solid #fff;background:rgba(255,126,160,.85);color:#fff;cursor:pointer;touch-action:manipulation}
+body.play #back,body.play #spinMode{display:block}
+#spinMode{position:fixed;left:max(1vw,env(safe-area-inset-left));bottom:calc(max(1.2vh,env(safe-area-inset-bottom)) + 9vh);display:none;z-index:5;font:inherit;font-weight:700;font-size:min(3vw,3vh);padding:.3em .9em;border-radius:999px;border:.14em solid #fff;background:rgba(255,126,160,.85);color:#fff;cursor:pointer;touch-action:manipulation}
+#spinMode.sweep{background:rgba(60,170,200,.9)}
 body.touch.play #dash{display:none}
 /* ---- result ---- */
 #result{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:6;background:rgba(40,20,70,.45)}
@@ -98,7 +99,7 @@ body.touch.play #dash{display:none}
 </div>
 <button id="dash">ダッシュ</button>
 <button id="back">メニュー</button>
-<button id="plane">回転：横</button>
+<button id="spinMode">回転モード</button>
 <div id="result"><div class="card">
   <h3 id="resTitle">ぜんぶなくなった！</h3>
   <div class="score"><span class="medal" id="resMedal"></span><span class="big" id="resTime">0:00.0</span></div>
@@ -123,6 +124,8 @@ const FLOOR_CAP = 140;          // 無限モード：床に置ける最大数（
 const ENDLESS_TIME = 120;       // 無限モード：制限時間（秒）
 const LUCKY_SEC = 3;            // クリアモード：ラッキーゴール1回で縮むタイム（秒）
 const LUCKY_PTS = 3;            // 無限モード：ラッキーゴールは何個ぶんか
+const SWEEP_RADIUS = .72;       // スイーパーモード：回る大きさ
+const BIN_HIT = {rx: 92, ry: 62}; // ゴミ箱に入る範囲（見た目のふちより少し広い）
 const FURN_RESPAWN = 25;        // 無限モード：壊れた家具が戻る秒数
 const FONT = '"Hiragino Maru Gothic ProN","Hiragino Sans","Yu Gothic UI","Yu Gothic","Meiryo","Noto Sans JP","Noto Sans CJK JP",sans-serif';
 
@@ -365,11 +368,18 @@ const Music = (() => {
     [41, [0,4,7], [72,77,81,77,84,0,81,0]], [43, [0,4,7], [83,0,79,74,79,0,83,0]], [48, [0,4,7], [84,0,79,0,76,79,84,0]], [48, [0,4,7], [84,0,0,0,79,0,67,0]]];
   // ステージごとに速さ・高さ・音色を変える。ゴミ屋敷は短調であやしく
   const SONGS = {
-    menu:  {bpm: 126, key: 0, lead: 'triangle', vol: .75, soft: true},
+    menu:  {bpm: 72, key: 0, vol: 1, calm: true},
     study: {bpm: 156, key: 0, lead: 'square', vol: 1},
     girl:  {bpm: 148, key: 5, lead: 'triangle', vol: 1, bell: true},
     junk:  {bpm: 150, key: -3, lead: 'sawtooth', vol: 1, minor: true},
   };
+  // ホーム画面：オルゴール風の子守唄 [低音, 和音, メロディ8分音符×8]
+  const CALM = [
+    [41, [57,60,64], [76,0,0,72,0,0,69,0]], [40, [55,59,62], [74,0,0,71,0,0,67,0]], [38, [53,57,60], [72,0,0,69,0,72,74,0]], [36, [52,55,59], [76,0,0,0,0,0,0,0]],
+    [41, [57,60,64], [81,0,0,79,0,0,76,0]], [40, [55,59,62], [79,0,0,76,0,0,74,0]], [38, [53,57,60], [72,0,74,0,76,0,74,0]], [43, [53,57,59], [74,0,0,0,0,0,0,0]],
+    [45, [55,60,64], [76,0,0,79,0,0,84,0]], [40, [55,59,62], [83,0,0,79,0,0,76,0]], [41, [57,60,64], [81,0,0,76,0,0,72,0]], [36, [52,55,59], [79,0,0,0,0,0,76,0]],
+    [38, [53,57,60], [77,0,0,76,0,0,74,0]], [43, [53,57,59], [74,0,0,71,0,0,67,0]], [36, [52,55,60], [72,0,0,0,0,0,0,0]], [36, [52,55,59], [0,0,67,0,71,0,74,0]]];
+  let echo = null;
   let ac = null, out = null, nz = null, song = SONGS.menu, step = 0, t = 0, rush = false;
   const hz = m => 440 * Math.pow(2, (m - 69) / 12);
   function note(type, m, at, dur, v) {
@@ -377,15 +387,28 @@ const Music = (() => {
     g.gain.setValueAtTime(.0001, at); g.gain.exponentialRampToValueAtTime(v, at + .008); g.gain.exponentialRampToValueAtTime(.0001, at + dur);
     o.connect(g); g.connect(out); o.start(at); o.stop(at + dur + .02); return o;
   }
+  /* ゆっくり立ち上がって消える、やわらかい和音 */
+  function pad(m, at, dur, v) {
+    const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = hz(m); o.detune.value = rnd(-5, 5);
+    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(v, at + dur * .35); g.gain.linearRampToValueAtTime(0, at + dur); o.connect(g); g.connect(out); o.start(at); o.stop(at + dur + .02);
+  }
+  function bell(m, at, v) { for (const [k, w, d] of [[0, 1, 1.9], [12, .28, 1.1], [28, .07, .35]]) { const o = note('sine', m + k, at, d, v * w); if (!k) { const g = ac.createGain(); g.gain.value = v; o.connect(g); const e = ac.createGain(); e.gain.setValueAtTime(1, at); e.gain.exponentialRampToValueAtTime(.001, at + .7); g.connect(e); e.connect(echo); } } }
+  function calmStep(at, e) {
+    const bar = CALM[Math.floor(step / 8) % 16], i = step % 8;
+    if (i === 0) { for (const c of bar[1]) pad(c, at, e * 9.5, .05); pad(bar[0], at, e * 9, .13); }
+    if (i % 2 === 0) note('sine', bar[1][[0, 1, 2, 1][i / 2]] + 12, at, e * 2.6, .035);
+    if (bar[2][i]) bell(bar[2][i], at + rnd(0, .012), .12);
+  }
   function hit(freq, type, at, dur, v) {
     const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = nz; f.type = type; f.frequency.value = freq;
     g.gain.setValueAtTime(v, at); g.gain.exponentialRampToValueAtTime(.0001, at + dur); s.connect(f); f.connect(g); g.connect(out); s.start(at, Math.random() * .5); s.stop(at + dur + .02);
   }
   function playStep(at, e) {
+    if (song.calm) return calmStep(at, e);
     const s = song, bar = BARS[Math.floor(step / 8) % 16], i = step % 8, second = Math.floor(step / 128) % 2 === 1;
     const fit = m => { const pc = ((m % 12) + 12) % 12; return m + s.key - (s.minor && (pc === 4 || pc === 9) ? 1 : 0); };
     if (i % 2 === 0) note('triangle', fit(i % 4 === 0 ? bar[0] : bar[0] + 7) - (i === 6 ? 12 : 0), at, e * 1.5, .34);      // ズン
-    else for (const c of bar[1]) note(s.soft ? 'sine' : 'square', fit(bar[0] + 12 + c), at, e * .7, s.soft ? .06 : .035);   // チャ
+    else for (const c of bar[1]) note('square', fit(bar[0] + 12 + c), at, e * .7, .035);   // チャ
     const m = bar[2][i];
     if (m) {
       const n = fit(m), long = bar[2][(i + 1) % 8] === 0 && i < 7;
@@ -393,12 +416,12 @@ const Music = (() => {
       if (s.bell) note('sine', n + 12, at, e * 2.2, .09);
       if (second) note('sine', n - 12, at, e * 1.2, .1);
     }
-    if (!s.soft) {
+    {
       if (i % 4 === 0) { const o = note('sine', 45, at, .16, .5); o.frequency.setValueAtTime(150, at); o.frequency.exponentialRampToValueAtTime(48, at + .12); }
       if (i % 4 === 2) hit(1800, 'bandpass', at, .12, .3);
     }
     hit(7500, 'highpass', at, .035, i % 2 ? .1 : .05);
-    if (!s.soft && step % 64 === 63) hit(1800, 'bandpass', at + e / 2, .1, .25);
+    if (step % 64 === 63) hit(1800, 'bandpass', at + e / 2, .1, .25);
   }
   function tick(ahead = .25) {
     if (!ac || (ac.state === 'suspended' && ahead === .25)) return;
@@ -408,7 +431,9 @@ const Music = (() => {
   const LEVEL = 1.2;
   return {
     tick, SONGS,
-    start(a, master, noise) { ac = a; nz = noise; out = ac.createGain(); out.gain.value = LEVEL * song.vol; out.connect(master); t = ac.currentTime + .08; setInterval(() => tick(), 60); },
+    start(a, master, noise) { ac = a; nz = noise; out = ac.createGain(); out.gain.value = LEVEL * song.vol; out.connect(master);
+      echo = ac.createDelay(1); echo.delayTime.value = .42; const fb = ac.createGain(), wet = ac.createGain(); fb.gain.value = .38; wet.gain.value = .3; echo.connect(fb); fb.connect(echo); echo.connect(wet); wet.connect(out);
+      t = ac.currentTime + .08; setInterval(() => tick(), 60); },
     set(id) { if (song === SONGS[id]) return; song = SONGS[id]; step = 0; rush = false; if (out) out.gain.setTargetAtTime(LEVEL * song.vol, ac.currentTime, .05); },
     rush(on) { rush = on; },
     duck(sec) { if (!out) return; const n = ac.currentTime; out.gain.cancelScheduledValues(n); out.gain.setTargetAtTime(LEVEL * song.vol * .3, n, .04); out.gain.setTargetAtTime(LEVEL * song.vol, n + sec, .25); },
@@ -847,7 +872,7 @@ class Item {
    ==================================================================== */
 const HZS = 0.5;
 class Hamster {
-  constructor(d) { this.setup(d); this.angle = 0; this.omega = 0; this.x = 0; this.y = 0; this.cx = 960; this.cy = 590; this.vx = 0; this.vy = 0; this.face = 1; this.faceT = 1; this.lean = 0; this.trail = []; this.fixedR = 0; this.phase = 0; this.plane = 0; this.z = 0; this.sy = 0; this.avx = 0; this.avy = 0; }
+  constructor(d) { this.setup(d); this.angle = 0; this.omega = 0; this.x = 0; this.y = 0; this.cx = 960; this.cy = 590; this.vx = 0; this.vy = 0; this.face = 1; this.faceT = 1; this.lean = 0; this.trail = []; this.fixedR = 0; this.phase = 0; this.plane = 0; this.rScale = 1; this.z = 0; this.sy = 0; this.avx = 0; this.avy = 0; }
   setup(d) { this.d = d; this.body_r = d.body_r; this.max_omega = d.max_omega; this.accel = d.accel; this.decay = d.decay; this.r_max = d.r_max; this.power = d.power; this.radius = d.body_r * 1.7; this.trail = []; }
   spinLevel() { return clamp(Math.abs(this.omega) / this.max_omega, 0, 1); }
   _pos(a) { const R = this.radius, c = Math.cos(a), sn = Math.sin(a); if (this.plane === 1) return [this.cx + c * R, this.cy, R * (1 + sn)]; if (this.plane === 2) return [this.cx, this.cy + c * R, R * (1 + sn)]; return [this.cx + c * R, this.cy + sn * R, 0]; }
@@ -859,7 +884,7 @@ class Hamster {
     if (dir !== 0) { const boost = Math.abs(this.omega) < 4 ? 2 : 1; this.omega = clamp(this.omega + dir * this.accel * boost * dt, -this.max_omega, this.max_omega); }
     else { this.omega *= Math.exp(-this.decay * dt); if (Math.abs(this.omega) < .08) this.omega = 0; }
     const prev = this.angle, dang = this.omega * dt; this.angle += dang; if (this.angle > Math.PI) this.angle -= 6.2832; if (this.angle < -Math.PI) this.angle += 6.2832;
-    this.radius = this.fixedR > 0 ? this.fixedR : this.body_r * 1.7 + (this.r_max - this.body_r * 1.7) * Math.pow(this.spinLevel(), .7);
+    this.radius = this.fixedR > 0 ? this.fixedR : this.body_r * 1.7 + (this.r_max * this.rScale - this.body_r * 1.7) * Math.pow(this.spinLevel(), .7);
     const q = this._pos(this.angle), nx = q[0], ny = q[1], nsy = ny - q[2] * HZS;
     this.vx = (nx - this.x) / dt; this.vy = (ny - this.y) / dt; this.avx = this.vx; this.avy = (nsy - this.sy) / dt; this.x = nx; this.y = ny; this.z = q[2]; this.sy = nsy;
     const n = clamp(Math.floor(Math.abs(dang) * this.radius / (this.body_r * .4)), 1, 8);
@@ -963,14 +988,14 @@ let renderScale = 1;
 const inp = {mx: 960, my: 540, left: false, right: false, space: false, dash: false, scrollL: false, scrollR: false, pointer: null};
 function toLogical(e) { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * VIEW.w, (e.clientY - r.top) / r.height * VIEW.h]; }
 function setCursor(e) { const p = toLogical(e); inp.mx = clamp(p[0], 0, VIEW.w); inp.my = clamp(p[1], 0, VIEW.h); }
-const isUI = e => e.target && e.target.closest && e.target.closest('#dash,#back,#plane,#result,#menu');
+const isUI = e => e.target && e.target.closest && e.target.closest('#dash,#back,#spinMode,#result,#menu');
 window.addEventListener('pointermove', e => {
   if (e.pointerType === 'touch') { if (inp.pointer !== e.pointerId) return; }
   setCursor(e);
 });
 window.addEventListener('pointerdown', e => {
+  Sfx.init();   // ホーム画面でも、どこかを押したら音が始まる
   if (state === 'menu' || isUI(e)) return;
-  Sfx.init();
   if (e.pointerType === 'touch') { document.body.classList.add('touch'); if (inp.pointer === null) { inp.pointer = e.pointerId; setCursor(e); } }
   else { setCursor(e); if (e.button === 0) inp.left = true; else if (e.button === 2) inp.right = true; }
 });
@@ -993,7 +1018,7 @@ window.addEventListener('keydown', e => {
   else if (e.key === 'Escape' && state !== 'menu') toMenu();
   else if ((e.key === 'r' || e.key === 'R') && state !== 'menu') resetRoom();
   else if (e.key === 'm' || e.key === 'M') Sfx.toggle();
-  else if ((e.key === 'v' || e.key === 'V') && state !== 'menu') cyclePlane();
+  else if ((e.key === 'v' || e.key === 'V') && state !== 'menu') toggleSweep();
   else if (e.key === 'f' || e.key === 'F') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(() => {}); }
 });
 window.addEventListener('keyup', e => { if (e.key === ' ') inp.space = false; else if (e.key === 'ArrowLeft') inp.scrollL = false; else if (e.key === 'ArrowRight') inp.scrollR = false; });
@@ -1018,7 +1043,7 @@ function startGame() {
   { const o = HAMSTERS[HAM_ORDER[(HAM_ORDER.indexOf(sel.ham) + 1) % HAM_ORDER.length]], d = HAMSTERS[sel.ham]; G.buddy = new Hamster(Object.assign({}, d, {color: o.color, belly: o.belly, stripe: o.stripe, brow: o.brow})); }
   G.ham.place(VIEW.w / 2, ROOM.y + ROOM.h / 2); G.buddy.place(VIEW.w / 2, ROOM.y + ROOM.h / 2); G.buddy.angle = Math.PI; G.buddy.place(VIEW.w / 2, ROOM.y + ROOM.h / 2);
   buildFurn(); spawnInitial(); Music.set(sel.stage);
-  state = 'play'; G.plane = 0; setPlaneLabel();
+  state = 'play'; setSweep(false);
   document.getElementById('menu').classList.remove('on'); document.getElementById('result').classList.remove('on');
   document.body.classList.add('play'); canvas.classList.remove('menu');
 }
@@ -1048,11 +1073,14 @@ function spawnInitial() {
   if (G.mode === 'clear') { const cand = G.items.filter(i => i.mass <= 1.0 && !i.lucky); for (let n = 0; n < LUCKY_N && cand.length; n++) { const it = cand.splice(Math.floor(Math.random() * cand.length), 1)[0]; makeLucky(it); } }
   document.getElementById('result').classList.remove('on');
 }
-const PLANE_NAMES = ['回転：横', '回転：縦（左右）', '回転：縦（上下）'];
-function setPlaneLabel() { document.getElementById('plane').textContent = PLANE_NAMES[G ? G.plane : 0]; }
-function cyclePlane() {
-  if (!G || state === 'menu') return; G.plane = (G.plane + 1) % 3; G.ham.setPlane(G.plane); G.buddy.setPlane(G.plane); setPlaneLabel(); Sfx.play('ui', .7);
-  floatText(['ぐるぐる（よこ）', 'たてぐるぐる！（左右）', 'たてぐるぐる！（上下）'][G.plane], G.ham.cx, G.ham.cy - 140, [.8, 1, .9], 52);
+/* 回転モード：豪快に蹴散らす　／　スイーパーモード：小さく回って、ゴミをそっと押して運ぶ */
+function setSweep(on) {
+  G.sweep = on; G.ham.rScale = on ? SWEEP_RADIUS : 1;
+  const b = document.getElementById('spinMode'); b.textContent = on ? 'スイーパーモード' : '回転モード'; b.classList.toggle('sweep', on);
+}
+function toggleSweep() {
+  if (!G || state === 'menu') return; setSweep(!G.sweep); Sfx.play('ui', .7);
+  floatText(G.sweep ? 'スイーパーモード！' : '回転モード！', G.ham.cx, G.ham.cy - 140, G.sweep ? [.6, .95, 1] : [1, .85, .5], 52);
 }
 function resetRoom() { if (!G) return; buildFurn(); spawnInitial(); state = 'play'; floatText('お片付け！（すぐ散らかす）', viewCenter()[0], viewCenter()[1] - 120, [.8, 1, .9], 56); }
 function toMenu() { state = 'menu'; Music.set('menu'); Music.rush(false); window.__refreshMenu(); Sfx.spin(0); document.getElementById('menu').classList.add('on'); document.getElementById('result').classList.remove('on'); document.body.classList.remove('play'); canvas.classList.add('menu'); inp.left = inp.right = inp.space = inp.dash = false; }
@@ -1086,7 +1114,15 @@ function onImpact(it, strength, kind) {
   if (strength > .55) starburst(it.x, it.y, 18 + 22 * strength);
   if (kind === 1 && strength > .3) addCombo(1);
 }
+/* スイーパー：回転の中心から外へ、弱く押す。カーソルを動かした向きにゴミがまとまって進む */
+function sweep(it, spd, h) {
+  let ox = it.x - h.cx, oy = it.y - h.cy; const ol = Math.hypot(ox, oy) || 1; ox /= ol; oy /= ol;
+  const push = clamp(spd * .13 / Math.sqrt(it.mass), 130, 330);
+  it.vx = ox * push; it.vy = oy * push; it.av = rnd(-1, 1) * 2; it.vz = 60; it.lastHit = G.t; it.squash = .12;
+  G.kicks++; addCombo(1); Sfx.play('soft', .22, rnd(.9, 1.3)); burst(it.x, it.y, it.color, 3, 110);
+}
 function kick(it, spd, h) {
+  if (G.sweep) return sweep(it, spd, h);
   let ox = it.x - h.x, oy = it.y - h.y; const ol = Math.hypot(ox, oy) || 1; ox /= ol; oy /= ol;
   let dx = ox * .55 + h.vx / spd * .45, dy = oy * .55 + h.vy / spd * .45; const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
   const launch = clamp(spd * h.power * .55 / Math.sqrt(it.mass), 260, 2000);
@@ -1224,7 +1260,7 @@ function update(dt) {
       if (hm.z < hm.body_r * 1.9 && spd > 300 && Math.hypot(hm.x - cx2, hm.y - cy2) < hm.body_r * 1.5 + 8 && g.t - f.last > .1) hitFurniture(f, cx2, cy2, spd, hm);
     }
   }
-  if (!g.cleared) for (const it of g.items) { if (it.gone) continue; const rx = it.x - g.bin.x, ry = it.y - g.bin.y; if (Math.hypot(rx, ry * 2) < 48 * BIN_S && it.z < 260) goal(it); }
+  if (!g.cleared) for (const it of g.items) { if (it.gone) continue; const rx = it.x - g.bin.x, ry = it.y - g.bin.y; if (Math.hypot(rx / BIN_HIT.rx, ry / BIN_HIT.ry) < 1 && it.z < 260) goal(it); }
   for (const f of g.furn) {
     if (!f.alive) { if (g.mode === 'endless') { f.respawnT -= dt; if (f.respawnT <= 0) { f.alive = true; f.hp = f.max; f.flash = 0; } } continue; }
     f.flash = Math.max(0, f.flash - dt * 8); f.jx *= Math.exp(-20 * dt); f.jy *= Math.exp(-20 * dt);
@@ -1301,7 +1337,7 @@ function showResult() {
 }
 document.getElementById('resAgain').onclick = () => { Sfx.play('ui'); resetRoom(); };
 document.getElementById('resMenu').onclick = () => { Sfx.play('ui'); toMenu(); };
-document.getElementById('plane').onclick = () => cyclePlane();
+document.getElementById('spinMode').onclick = () => toggleSweep();
 document.getElementById('back').onclick = () => { Sfx.play('ui'); toMenu(); };
 
 /* ---------- 描画 ---------- */
@@ -1450,7 +1486,7 @@ function render() {
     g.restore();
   }
   const touch = document.body.classList.contains('touch');
-  g.globalAlpha = .92; textOL(g, touch ? '画面に指をおくと回転　指をうごかすとついてくる　左のボタンで回転の向き' : '左クリック長押し：回転　右クリック：逆回転　V：回転の向き　画面の端：スクロール　R：お片付け　ESC：メニュー　M：消音', VIEW.w / 2, VIEW.h - 22, 24, WHITE, OL, 6); g.globalAlpha = 1;
+  g.globalAlpha = .92; textOL(g, touch ? '画面に指をおくと回転　指をうごかすとついてくる　左のボタンでモード切りかえ' : '左クリック長押し：回転　右クリック：逆回転　V：モード切りかえ　画面の端：スクロール　R：お片付け　ESC：メニュー　M：消音', VIEW.w / 2, VIEW.h - 22, 24, WHITE, OL, 6); g.globalAlpha = 1;
 }
 
 /* ---------- メニュー ---------- */
