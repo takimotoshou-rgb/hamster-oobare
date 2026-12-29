@@ -228,8 +228,8 @@ const STAGES = {
       {rect: [90,190,420,130], color: [.98,.93,.88], kind: 'vanity', hp: 70, debris: ['plank','chunk','shard','perfume','mirror']}],
     deco: [{type: 'roundrug', rect: [600,430,660,430], color: [.95,.55,.72]}, {type: 'roundrug', rect: [1900,500,520,340], color: [.7,.62,.95]}],
     items: {bear: 8, heart: 10, star: 10, macaron: 12, perfume: 6, pillow: 4, pouf: 3, mirror: 3}},
-  junk: {name: 'ゴミ屋敷', desc: 'ペットボトル・空き缶・古いテレビ・タイヤ。ゴミどろぼうのゴキブリが出る。',
-    gimmick: 'roach', warn: 'ゴミどろぼうがいる！',
+  junk: {name: 'ゴミ屋敷', desc: 'ペットボトル・空き缶・古いテレビ・タイヤ。ゴミどろぼうのネズミが出る。',
+    gimmick: 'mouse', warn: 'どろぼうネズミがいる！',
     floor: [.55,.52,.43], floor2: [.48,.47,.38], pattern: 'stains', wall: [.67,.68,.55], border: [.13,.14,.12], style: 'junk',
     bin: [2680, 905], binColor: [.45,.75,.55],
     furniture: [
@@ -1072,7 +1072,7 @@ function freePosition(avoidView) {
     let ok = true;
     for (const f of G.furn) if (f.alive && x > f.x - 34 && x < f.x + f.w + 34 && y > f.y - SIDE_H - 34 && y < f.y + f.h + 34) { ok = false; break; }
     if (ok && Math.hypot(x - G.bin.x, y - G.bin.y) < 130 * BIN_S) ok = false;
-    if (ok) for (const o of G.gims) if (o.type !== 'roach' && Math.hypot(x - o.x, y - o.y) < o.r + 50) { ok = false; break; }
+    if (ok) for (const o of G.gims) if (o.type !== 'mouse' && Math.hypot(x - o.x, y - o.y) < o.r + 50) { ok = false; break; }
     if (ok && !avoidView && Math.hypot(x - G.ham.cx, y - G.ham.cy) < 170) ok = false;
     if (ok && !avoidView) for (const it of G.items) if (Math.hypot(it.x - x, it.y - y) < 54) { ok = false; break; }
     if (ok) return [x, y];
@@ -1239,13 +1239,13 @@ function physics(dt) {
 /* ---------- ステージの妨害ギミック（クリアの条件には数えない） ----------
    robot：ゴミを左へ押し戻しながら走る。蹴ると吹っ飛んで目を回す
    pad  ：ゴミをはね返すクッション
-   roach：ゴミをかついで逃げる。蹴ると落とす */
+   mouse：ゴミをかついで逃げる。蹴ると落とす */
 const PADS = [[1180, 800], [1980, 420], [2230, 830]];
-const ROBOT_SPEED = 170, ROACH_SPEED = 215, ROBOT_STUN = 6, ROACH_STUN = 5;
+const ROBOT_SPEED = 170, MOUSE_SPEED = 215, ROBOT_STUN = 6, MOUSE_STUN = 5;
 function buildGims() {
   const mk = (type, x, y, r) => ({type, x, y, r, vx: 0, vy: 0, z: 0, vz: 0, a: Math.random() * 6.2832, spin: 0, stun: 0, think: 0, hitT: -9, squash: 0, item: null, wait: rnd(0, 2), walk: 0});
   const k = G.st.gimmick;
-  G.gims = k === 'robot' ? [mk('robot', 1900, 700, 58)] : k === 'pad' ? PADS.map(p => mk('pad', p[0], p[1], 66)) : k === 'roach' ? [[2150, 300], [1500, 640], [2300, 720]].map(p => mk('roach', p[0], p[1], 45)) : [];
+  G.gims = k === 'robot' ? [mk('robot', 1900, 700, 58)] : k === 'pad' ? PADS.map(p => mk('pad', p[0], p[1], 66)) : k === 'mouse' ? [[2150, 300], [1500, 640], [2300, 720]].map(p => mk('mouse', p[0], p[1], 45)) : [];
 }
 /* 壁・家具・ゴミ箱からはみ出さないようにする。ぶつかったら向きの法線を返す */
 function gimBlock(o) {
@@ -1264,12 +1264,12 @@ function gimBlock(o) {
 function dropCarried(o) { if (o.item) { o.item.carry = null; o.item = null; } }
 function kickGim(o, hm, spd) {
   o.hitT = G.t; const dx = o.x - hm.x, dy = o.y - hm.y, l = Math.hypot(dx, dy) || 1;
-  if (G.sweep) { const cx = o.x - hm.cx, cy = o.y - hm.cy, c = Math.hypot(cx, cy) || 1; o.x += cx / c * 14; o.y += cy / c * 14; o.a = Math.atan2(cy, cx); if (o.type === 'roach') { dropCarried(o); o.wait = 1.5; } Sfx.play('soft', .3, 1.2); return; }   // スイーパー：そっと押しのける
+  if (G.sweep) { const cx = o.x - hm.cx, cy = o.y - hm.cy, c = Math.hypot(cx, cy) || 1; o.x += cx / c * 14; o.y += cy / c * 14; o.a = Math.atan2(cy, cx); if (o.type === 'mouse') { dropCarried(o); o.wait = 1.5; } Sfx.play('soft', .3, 1.2); return; }   // スイーパー：そっと押しのける
   const v = clamp(spd * hm.power * .65, 800, 1900); o.vx = (dx / l * .6 + hm.vx / spd * .4) * v; o.vy = (dy / l * .6 + hm.vy / spd * .4) * v;
-  o.vz = 420; o.spin = rnd(9, 15) * (Math.random() < .5 ? -1 : 1); o.squash = .3; const robot = o.type === 'robot'; o.stun = robot ? ROBOT_STUN : ROACH_STUN;
-  dropCarried(o); addCombo(3); starburst(o.x, o.y, 70); burst(o.x, o.y, robot ? [.6,.9,1] : [.7,.45,.25], 14, 480);
-  Sfx.play(robot ? 'clink' : 'soft', .9, robot ? .7 : 1.4); Sfx.play('boing', .6, robot ? .8 : 1.7);
-  floatText(robot ? 'ピピーッ！？' : 'ギャッ！', o.x, o.y - 80, robot ? [.6,.95,1] : [1,.8,.4], 54);
+  o.vz = 420; o.spin = rnd(9, 15) * (Math.random() < .5 ? -1 : 1); o.squash = .3; const robot = o.type === 'robot'; o.stun = robot ? ROBOT_STUN : MOUSE_STUN;
+  dropCarried(o); addCombo(3); starburst(o.x, o.y, 70); burst(o.x, o.y, robot ? [.6,.9,1] : [.7,.75,.95], 14, 480);
+  Sfx.play(robot ? 'clink' : 'soft', .9, robot ? .7 : 1.4); Sfx.play('boing', .6, robot ? .8 : 2.3);
+  floatText(robot ? 'ピピーッ！？' : 'チューーッ！', o.x, o.y - 80, robot ? [.6,.95,1] : [1,.75,.85], 54);
 }
 function updateGims(dt) {
   const g = G; if (!g.gims.length) return;
@@ -1310,7 +1310,7 @@ function updateGims(dt) {
         if (going && g.t - (it.padT || -9) > .3) { it.padT = g.t; const k = 1 / Math.sqrt(Math.max(it.mass, .5)); it.vx = (dx / d * 190 - 170) * k; it.vy = dy / d * 230 * k; it.vz = 90; it.squash = .15; }
       }
     } else if (going) {
-      // ゴキブリ：近くの軽いゴミをかついで左へ逃げる。残りが少ないときは盗まない
+      // ネズミ：近くの軽いゴミをかついで左へ逃げる。残りが少ないときは盗まない
       o.wait -= dt; let tx = null, ty;
       if (o.item && (o.item.gone || o.item.dead)) dropCarried(o);
       if (o.item) { tx = 260; ty = o.homeY; if (o.x < 420 || o.wait < -7) { dropCarried(o); o.wait = rnd(2, 4); } }
@@ -1321,7 +1321,7 @@ function updateGims(dt) {
       } else { if (o.think <= 0) { o.think = rnd(.6, 1.4); o.to = Math.random() * 6.2832; } o.think -= dt; tx = o.x + Math.cos(o.to || 0) * 100; ty = o.y + Math.sin(o.to || 0) * 100; }
       if (tx !== null) {
         let da = Math.atan2(ty - o.y, tx - o.x) - o.a; da = Math.atan2(Math.sin(da), Math.cos(da)); o.a += clamp(da, -9 * dt, 9 * dt);
-        const v = ROACH_SPEED * (o.item ? .8 : 1); o.x += Math.cos(o.a) * v * dt; o.y += Math.sin(o.a) * v * dt; o.walk += dt * 22;
+        const v = MOUSE_SPEED * (o.item ? .8 : 1); o.x += Math.cos(o.a) * v * dt; o.y += Math.sin(o.a) * v * dt; o.walk += dt * 22;
         const n = gimBlock(o); if (n) { const side = Math.cos(o.a) * -n[1] + Math.sin(o.a) * n[0] >= 0 ? 1 : -1; o.x += -n[1] * side * v * dt; o.y += n[0] * side * v * dt; }   // 家具をよけて回り込む
       }
     }
@@ -1349,11 +1349,20 @@ function drawGim(g, o) {
     disc(g, 0, 0, r * .56, [.2,.25,.35]); const ex = dizzy ? 0 : Math.cos(o.a) * 6, ey = dizzy ? 0 : Math.sin(o.a) * 6;
     for (const k of [-1, 1]) if (dizzy) { ln(g, k * 13 - 6, -6, k * 13 + 6, 6, [.5,1,1], 4); ln(g, k * 13 + 6, -6, k * 13 - 6, 6, [.5,1,1], 4); } else rrect(g, k * 13 - 4 + ex, -9 + ey, 8, 16, 4, [.5,1,1]);
   } else {
-    g.rotate(o.a); const c = [.62,.36,.2], r = o.r, wk = dizzy ? performance.now() * .03 : o.walk;
-    for (const k of [-1, 1]) { for (let i = -1; i <= 1; i++) { const f = Math.sin(wk + i * 2 + (k > 0 ? 3.1 : 0)) * 7; polyline(g, [[i * 14, k * r * .5], [i * 16 + f, k * r * 1.12]], OL, 5); } polyline(g, [[r * .8, k * 7], [r * 1.25, k * 16], [r * 1.6, k * (20 + Math.sin(wk * .6) * 5)]], OL, 3); }
-    ell(g, 0, 0, r + 4, r * .7 + 4, OL); ell(g, 0, 0, r, r * .7, dizzy ? [.86,.66,.45] : c);
-    if (dizzy) for (let i = -1; i <= 1; i++) ln(g, i * 10 - 4, -r * .45, i * 10 - 4, r * .45, dk(c, .1), 3, .5); else { ln(g, -r * .85, 0, r * .3, 0, dk(c, .35), 3); ell(g, -r * .2, -r * .32, r * .4, r * .1, WHITE, .3); }
-    for (const k of [-1, 1]) { disc(g, r * .58, k * 9, 8.5, OL); disc(g, r * .58, k * 9, 6.5, WHITE); if (dizzy) { ln(g, r * .58 - 3, k * 9 - 3, r * .58 + 3, k * 9 + 3, OL, 2); ln(g, r * .58 + 3, k * 9 - 3, r * .58 - 3, k * 9 + 3, OL, 2); } else disc(g, r * .58 + 2, k * 9, 3, OL); }
+    // どろぼうネズミ（真上から見た姿。右が頭）
+    const r = o.r, wk = dizzy ? performance.now() * .03 : o.walk, c = [.6,.64,.82], pink = [1,.66,.74]; g.rotate(o.a);
+    const tail = Array.from({length: 9}, (_, i) => [-r * .8 - i * r * .16, Math.sin(wk * .45 - i * .7) * (3 + i * 2)]); polyline(g, tail, OL, 11); polyline(g, tail, pink, 5.5);
+    for (const [x, k, q] of [[r * .35, 1, 0], [r * .35, -1, 3.1], [-r * .45, 1, 3.1], [-r * .45, -1, 0]]) odisc(g, x + Math.sin(wk + q) * 8, k * r * .62, r * .16, pink, 3);
+    ell(g, -r * .15, 0, r * .85 + 4, r * .64 + 4, OL); ell(g, -r * .15, 0, r * .85, r * .64, c); if (dizzy) ell(g, -r * .2, 0, r * .55, r * .42, [.95,.95,1]); else ell(g, -r * .35, -r * .26, r * .36, r * .1, WHITE, .35);
+    for (const k of [-1, 1]) { odisc(g, r * .3, k * r * .56, r * .34, c, 4); disc(g, r * .3, k * r * .56, r * .21, pink); }
+    poly(g, [[r * .28, -r * .5], [r * .8, -r * .36], [r * 1.2, 0], [r * .8, r * .36], [r * .28, r * .5]], OL, OL, 9); poly(g, [[r * .24, -r * .48], [r * .8, -r * .34], [r * 1.16, 0], [r * .8, r * .34], [r * .24, r * .48]], c, c, 2);
+    rrect(g, r * .52, -r * .43, r * .27, r * .86, r * .12, [.17,.14,.24]);
+    for (const k of [-1, 1]) {
+      const ex = r * .655, ey = k * r * .22; disc(g, ex, ey, r * .125, WHITE);
+      if (dizzy) { ln(g, ex - 4, ey - 4, ex + 4, ey + 4, OL, 2.5); ln(g, ex + 4, ey - 4, ex - 4, ey + 4, OL, 2.5); } else disc(g, ex + 2, ey, r * .065, OL);
+      for (const q of [.1, .3]) ln(g, r * .98, k * 5, r * 1.12, k * (r * q + 12), OL, 1.8);
+    }
+    odisc(g, r * 1.18, 0, r * .1, [1,.45,.55], 3);
   }
   g.restore();
   if (dizzy) for (let i = 0; i < 3; i++) { const a = performance.now() * .006 + i * 2.094, sx = o.x + Math.cos(a) * o.r * .8, sy = y - o.r - 14 + Math.sin(a) * 9; poly(g, Array.from({length: 10}, (_, j) => { const q = j / 10 * 6.2832 - 1.57, R = j % 2 ? 5 : 11; return [sx + Math.cos(q) * R, sy + Math.sin(q) * R]; }), [1,.9,.25], OL, 2.5); }
