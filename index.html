@@ -30,6 +30,8 @@ html,body{margin:0;height:100%;background:#1a1424;overflow:hidden;overscroll-beh
   border:.18em solid #8c59c0;background:rgba(255,255,255,.9);color:#6a3590;cursor:pointer;transition:transform .08s}
 .opt:hover{transform:translateY(-2px) scale(1.03);background:#fff}
 .opt.sel{background:var(--yellow);border-color:var(--ink);color:#4d2b26}
+.opt.locked{background:rgba(255,255,255,.45);border-style:dashed;color:#6a3590}
+.opt .medal{font-size:.62em;margin-left:.5em;vertical-align:.12em}
 .opt:focus-visible,.go:focus-visible,.btn:focus-visible{outline:.2em solid #fff;outline-offset:.15em}
 .desc{min-height:1.5em;font-size:min(2.7vw,2.7vh);margin:0;max-width:92vw}
 .go{font:inherit;font-weight:800;font-size:min(5vw,5vh);padding:.4em 1.9em;border-radius:999px;border:.14em solid #ffe94a;
@@ -59,7 +61,13 @@ body.touch.play #dash{display:none}
 @keyframes pop{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
 #result h3{margin:0 0 1vmin;font-size:min(8vw,8vh);color:#ff7a1a;paint-order:stroke fill;-webkit-text-stroke:.2em var(--ink)}
 #result .big{font-size:min(9vw,9vh);font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums}
-#result .best{font-size:min(3.6vw,3.6vh);color:#6a3590;margin:.5vmin 0 2vmin;font-weight:700}
+#result .best{font-size:min(3.6vw,3.6vh);color:#6a3590;margin:.5vmin 0 1vmin;font-weight:700}
+#result .score{display:flex;align-items:center;justify-content:center;gap:2vmin}
+.medal{display:inline-flex;align-items:center;justify-content:center;width:1.7em;height:1.7em;border-radius:50%;border:.12em solid var(--ink);color:var(--ink);font-weight:800;line-height:1}
+#result .medal{font-size:min(5.5vw,5.5vh);animation:pop .5s .25s cubic-bezier(.3,1.6,.5,1) backwards}
+#result .info{font-size:min(3.2vw,3.2vh);color:var(--ink);font-weight:700;white-space:pre-line;line-height:1.5;margin-bottom:2vmin}
+#result .unlock{font-size:min(3.6vw,3.6vh);color:#d63f78;font-weight:800;margin-bottom:2vmin}
+#result .unlock:empty{display:none}
 #result .btns{display:flex;gap:2vmin;justify-content:center;flex-wrap:wrap}
 .btn{font:inherit;font-weight:800;font-size:min(4vw,4vh);padding:.45em 1.2em;border-radius:999px;border:.14em solid var(--ink);cursor:pointer;background:var(--yellow);color:var(--ink)}
 .btn.alt{background:#fff}
@@ -90,9 +98,11 @@ body.touch.play #dash{display:none}
 <button id="back">メニュー</button>
 <button id="plane">回転：横</button>
 <div id="result"><div class="card">
-  <h3>ぜんぶなくなった！</h3>
-  <div class="big" id="resTime">0:00.0</div>
+  <h3 id="resTitle">ぜんぶなくなった！</h3>
+  <div class="score"><span class="medal" id="resMedal"></span><span class="big" id="resTime">0:00.0</span></div>
   <div class="best" id="resBest"></div>
+  <div class="info" id="resInfo"></div>
+  <div class="unlock" id="resUnlock"></div>
   <div class="btns"><button class="btn" id="resAgain">もういちど</button><button class="btn alt" id="resMenu">メニュー</button></div>
 </div></div>
 <script>
@@ -107,7 +117,10 @@ const SIDE_H = 22;
 const BIN_S = 1.3;
 const OL = [0.30, 0.17, 0.15];
 const ITEM_MULT = 1.5, CLEAR_SCALE = 1.3, LUCKY_N = 7, LUCKY_SCALE = 1.2;
-const FLOOR_CAP = 110;          // 無限モード：床に置ける最大数
+const FLOOR_CAP = 140;          // 無限モード：床に置ける最大数（ゴミ屋敷は最初から約115個ある）
+const ENDLESS_TIME = 120;       // 無限モード：制限時間（秒）
+const LUCKY_SEC = 3;            // クリアモード：ラッキーゴール1回で縮むタイム（秒）
+const LUCKY_PTS = 3;            // 無限モード：ラッキーゴールは何個ぶんか
 const FURN_RESPAWN = 25;        // 無限モード：壊れた家具が戻る秒数
 const FONT = '"Hiragino Maru Gothic ProN","Hiragino Sans","Yu Gothic UI","Yu Gothic","Meiryo","Noto Sans JP","Noto Sans CJK JP",sans-serif';
 
@@ -218,9 +231,33 @@ const STAGES = {
     items: {bottle: 13, can: 13, box: 7, cup: 9, banana: 6, bag: 10, sock: 6, tv: 2, tire: 2, pizza: 4, bigbag: 3}},
 };
 const MODES = {
-  clear: {name: 'クリア', desc: '部屋のものを全部ゴミ箱へ。タイムを競おう！'},
-  endless: {name: '無限', desc: 'ゴミが増え続ける。時間無制限、どこまでも散らかせ！'},
+  clear: {name: 'クリア', desc: '部屋のものを全部ゴミ箱へ。タイムで金メダルをねらえ！'},
+  endless: {name: '無限', desc: 'ゴミがどんどん増える2分間。何個ゴミ箱に入れられる？'},
 };
+
+/* 目標タイム（秒）。ラッキーゴールの短縮をふくめたタイムで判定 */
+const MEDALS = [{id: 'gold', name: '金', col: '#ffd23a'}, {id: 'silver', name: '銀', col: '#d5dbe6'}, {id: 'bronze', name: '銅', col: '#e59a5c'}];
+const TARGETS = {study: [180, 270, 390], girl: [180, 270, 390], junk: [210, 300, 450]};
+
+/* ---------- 記録の保存（localStorageが使えない環境では、開いている間だけ覚える） ---------- */
+const store = (() => {
+  const mem = {};
+  return {
+    get(k) { try { const v = localStorage.getItem(k); if (v !== null) return v; } catch (e) {} return k in mem ? mem[k] : null; },
+    set(k, v) { mem[k] = String(v); try { localStorage.setItem(k, String(v)); } catch (e) {} },
+    num(k) { const v = parseFloat(this.get(k)); return isNaN(v) ? null : v; },
+  };
+})();
+const bestKey = (mode, stage, ham) => mode === 'clear' ? `hamster.best.${stage}.${ham}` : `hamster.score.${stage}.${ham}`;
+const comboKey = (mode, stage, ham) => `hamster.combo.${mode}.${stage}.${ham}`;
+/* そのステージの一番いい記録（どのハムスターでもよい） */
+function stageBest(mode, stage) {
+  const v = HAM_ORDER.map(h => store.num(bestKey(mode, stage, h))).filter(x => x !== null);
+  return v.length ? (mode === 'clear' ? Math.min(...v) : Math.max(...v)) : null;
+}
+const medalFor = (stage, time) => { const i = TARGETS[stage].findIndex(t => time <= t); return i < 0 ? null : MEDALS[i]; };
+/* ひとつ前のステージをクリアモードでクリアすると解放 */
+function isUnlocked(stage) { const i = STAGE_ORDER.indexOf(stage); return i <= 0 || stageBest('clear', STAGE_ORDER[i - 1]) !== null; }
 
 /* ---------- 効果音（WebAudioで生成。ファイル不使用） ---------- */
 const Sfx = (() => {
@@ -258,6 +295,7 @@ const Sfx = (() => {
       case 'boing': tone('sine', 260 * pitch, 760 * pitch, 0.1, 0.5 * vol); tone('sine', 760 * pitch, 330 * pitch, 0.22, 0.45 * vol, 0.09); break;
       case 'soft':  noise(700 * pitch, 0.6, 'lowpass', 0.09, 0.8 * vol); tone('sine', 180 * pitch, 110, 0.08, 0.3 * vol); break;
       case 'bounce': tone('sine', 220 * pitch, 120, 0.09, 0.45 * vol); break;
+      case 'tick': tone('square', 880 * pitch, 880 * pitch, 0.08, 0.16 * vol); break;
       case 'ui': tone('sine', 700, 900, 0.07, 0.3 * vol); break;
       case 'jackpot': {
         [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568, 2093].forEach((f, i) => { tone('square', f, f, 0.2, 0.15 * vol, i * 0.07); tone('triangle', f * 2, f * 2, 0.25, 0.1 * vol, i * 0.07); });
@@ -825,8 +863,8 @@ const STEP = 1 / 120;
 let state = 'menu';            // 'menu' | 'play' | 'clear'
 let G = null;
 const sel = {mode: 'clear', stage: 'study', ham: 'golden'};
-try { const s = JSON.parse(localStorage.getItem('hamster.sel') || '{}'); for (const k of ['mode', 'stage', 'ham']) if (s[k]) sel[k] = s[k]; } catch (e) {}
-if (!MODES[sel.mode]) sel.mode = 'clear'; if (!STAGES[sel.stage]) sel.stage = 'study'; if (!HAMSTERS[sel.ham]) sel.ham = 'golden';
+try { const s = JSON.parse(store.get('hamster.sel') || '{}'); for (const k of ['mode', 'stage', 'ham']) if (s[k]) sel[k] = s[k]; } catch (e) {}
+if (!MODES[sel.mode]) sel.mode = 'clear'; if (!STAGES[sel.stage] || !isUnlocked(sel.stage)) sel.stage = 'study'; if (!HAMSTERS[sel.ham]) sel.ham = 'golden';
 const bgCache = {}, spriteCache = {};
 let renderScale = 1;
 
@@ -913,7 +951,7 @@ function freePosition(avoidView) {
   return [rnd(ROOM.x + 80, ROOM.r - 80), rnd(ROOM.y + 80, ROOM.b - 80)];
 }
 function spawnInitial() {
-  G.items.length = 0; G.cleared = false; G.clearT = 0; G.playT = 0; G.timerOn = false; G.combo = 0; G.goals = 0; G.spawnT = 1.2;
+  G.items.length = 0; G.cleared = false; G.clearT = 0; G.playT = 0; G.timerOn = false; G.combo = 0; G.comboT = 0; G.maxCombo = 0; G.goals = 0; G.score = 0; G.bonus = 0; G.spawnT = 1.2; G.banner = null; G.jack = null;
   const sc = G.mode === 'clear' ? CLEAR_SCALE : 1;
   for (const [k, n] of Object.entries(G.st.items)) for (let i = 0; i < Math.round(n * ITEM_MULT); i++) { const p = freePosition(false); G.items.push(new Item(k, p[0], p[1], sc)); }
   if (G.mode === 'clear') { const cand = G.items.filter(i => i.mass <= 1.0 && !i.lucky); for (let n = 0; n < LUCKY_N && cand.length; n++) { const it = cand.splice(Math.floor(Math.random() * cand.length), 1)[0]; makeLucky(it); } }
@@ -926,7 +964,7 @@ function cyclePlane() {
   floatText(['ぐるぐる（よこ）', 'たてぐるぐる！（左右）', 'たてぐるぐる！（上下）'][G.plane], G.ham.cx, G.ham.cy - 140, [.8, 1, .9], 52);
 }
 function resetRoom() { if (!G) return; buildFurn(); spawnInitial(); state = 'play'; floatText('お片付け！（すぐ散らかす）', viewCenter()[0], viewCenter()[1] - 120, [.8, 1, .9], 56); }
-function toMenu() { state = 'menu'; Sfx.spin(0); document.getElementById('menu').classList.add('on'); document.getElementById('result').classList.remove('on'); document.body.classList.remove('play'); canvas.classList.add('menu'); inp.left = inp.right = inp.space = inp.dash = false; }
+function toMenu() { state = 'menu'; window.__refreshMenu(); Sfx.spin(0); document.getElementById('menu').classList.add('on'); document.getElementById('result').classList.remove('on'); document.body.classList.remove('play'); canvas.classList.add('menu'); inp.left = inp.right = inp.space = inp.dash = false; }
 function viewCenter() { return [G.camX, ROOM.y + ROOM.h / 2]; }
 
 /* ---------- 演出（粒・煙・爆発・文字） ---------- */
@@ -945,7 +983,9 @@ function starburst(x, y, size) {
 }
 function floatText(text, x, y, col, size) { if (G.texts.length > 24) G.texts.shift(); G.texts.push({text, x, y, col, size, age: 0, rot: rnd(-.2, .2)}); }
 function showBanner(text) { G.banner = {text, age: 0}; G.flash = .35; }
-function addCombo(n) { G.combo += n; G.comboT = 1.4; }
+function addCombo(n) { if (G.cleared) return; G.combo += n; G.comboT = 1.4; G.maxCombo = Math.max(G.maxCombo, G.combo); }
+/* クリアモードの記録タイム（ラッキーゴールのぶん短くなる） */
+function clearTime() { return Math.max(0, G.playT - G.bonus); }
 
 /* ---------- ヒット・ゴール ---------- */
 function onImpact(it, strength, kind) {
@@ -974,11 +1014,13 @@ function jackpot(it) {
   const jt = JACK[Math.floor(Math.random() * JACK.length)]; Sfx.play('jackpot', 1); Sfx.voice(jt, 1.8); G.jack = {text: jt, age: 0}; G.flash = .7; G.binPulse = 2;
   const bx = G.bin.x, by = G.bin.y; for (const o of [[0, -20], [-260, 40], [260, 40], [-130, -120], [130, -120]]) confetti(bx + o[0], by + o[1]);
   for (let i = 0; i < 5; i++) starburst(bx + rnd(-160, 160), by + rnd(-200, 40), rnd(90, 160));
-  burst(bx, by, [1,.9,.3], 60, 900); floatText('★ボーナス！★', bx, by - 120, [1,.95,.4], 70);
+  burst(bx, by, [1,.9,.3], 60, 900); 
+  if (G.mode === 'clear') { G.bonus += LUCKY_SEC; floatText(`★タイム −${LUCKY_SEC}秒！★`, bx, by - 120, [1,.95,.4], 70); }
+  else { G.score += LUCKY_PTS; floatText(`★${LUCKY_PTS}個ぶん！★`, bx, by - 120, [1,.95,.4], 70); }
 }
 function goal(it) {
   if (it.lucky) return jackpot(it);
-  it.gone = true; it.gx = G.bin.x; it.gy = G.bin.y; G.goals++;
+  it.gone = true; it.gx = G.bin.x; it.gy = G.bin.y; G.goals++; G.score++;
   Sfx.play('goal', 1); Sfx.voice(); showBanner('ゴーーーール！'); confetti(G.bin.x, G.bin.y - 20); starburst(G.bin.x, G.bin.y - 10, 70); G.binPulse = 1;
 }
 function hitFurniture(f, cx, cy, spd, h) {
@@ -1090,7 +1132,7 @@ function update(dt) {
       if (hm.z < hm.body_r * 1.9 && spd > 300 && Math.hypot(hm.x - cx2, hm.y - cy2) < hm.body_r * 1.5 + 8 && g.t - f.last > .1) hitFurniture(f, cx2, cy2, spd, hm);
     }
   }
-  for (const it of g.items) { if (it.gone) continue; const rx = it.x - g.bin.x, ry = it.y - g.bin.y; if (Math.hypot(rx, ry * 2) < 48 * BIN_S && it.z < 260) goal(it); }
+  if (!g.cleared) for (const it of g.items) { if (it.gone) continue; const rx = it.x - g.bin.x, ry = it.y - g.bin.y; if (Math.hypot(rx, ry * 2) < 48 * BIN_S && it.z < 260) goal(it); }
   for (const f of g.furn) {
     if (!f.alive) { if (g.mode === 'endless') { f.respawnT -= dt; if (f.respawnT <= 0) { f.alive = true; f.hp = f.max; f.flash = 0; } } continue; }
     f.flash = Math.max(0, f.flash - dt * 8); f.jx *= Math.exp(-20 * dt); f.jy *= Math.exp(-20 * dt);
@@ -1098,13 +1140,19 @@ function update(dt) {
   g.items = g.items.filter(i => !i.dead);
   // モード
   let alive = 0; for (const it of g.items) if (!it.gone) alive++;
-  if (g.mode === 'endless') {
+  if (g.mode === 'endless' && !g.cleared) {
+    const remain = ENDLESS_TIME - g.playT;
+    if (remain <= 10 && remain > 0 && Math.ceil(remain) !== Math.ceil(remain + dt)) Sfx.play('tick', 1, remain <= 3 ? 1.5 : 1);
+    if (remain <= 0) {
+      g.playT = ENDLESS_TIME; g.cleared = true; g.clearT = 0; g.combo = 0; g.jack = null; state = 'clear'; showBanner('タイムアップ！'); Sfx.play('goal', 1);
+      const c = viewCenter(); confetti(c[0], c[1]); confetti(c[0] - 500, c[1] + 100); confetti(c[0] + 500, c[1] + 100);
+    }
     g.spawnT -= dt;
     if (g.spawnT <= 0) {
       g.spawnT = Math.max(.4, 1.2 - g.playT * (.8 / 72));
       if (alive < FLOOR_CAP) { const k = g.dropKinds[Math.floor(Math.random() * g.dropKinds.length)], p = freePosition(true), it = new Item(k, p[0], p[1]); it.z = rnd(350, 900); if (Math.random() < .16 && it.mass <= 1.0) makeLucky(it); g.items.push(it); }
     }
-  } else if (!g.cleared && g.timerOn && alive === 0 && !g.furn.some(f => f.alive)) {
+  } else if (g.mode === 'clear' && !g.cleared && g.timerOn && alive === 0 && !g.furn.some(f => f.alive)) {
     g.cleared = true; g.clearT = 0; state = 'clear'; showBanner('ぜんぶなくなった！'); Sfx.play('goal', 1); const c = viewCenter(); confetti(c[0], c[1]); confetti(c[0] - 500, c[1] + 100); confetti(c[0] + 500, c[1] + 100);
   }
   if (g.cleared) { g.clearT += dt; if (g.clearT > 1.8 && !document.getElementById('result').classList.contains('on')) showResult(); }
@@ -1133,12 +1181,30 @@ function fxStep(dt, h) {
 /* ---------- クリア結果 ---------- */
 const fmt = s => { const m = Math.floor(s / 60); return `${m}:${(s - m * 60).toFixed(1).padStart(4, '0')}`; };
 function showResult() {
-  const key = `hamster.best.${G.stageId}.${G.hamId}`; let best = null, isNew = false;
-  try { const v = parseFloat(localStorage.getItem(key)); if (!isNaN(v)) best = v; } catch (e) {}
-  if (best === null || G.playT < best) { isNew = best !== null; best = G.playT; try { localStorage.setItem(key, String(best)); } catch (e) {} if (best === G.playT && !isNew) isNew = false; }
-  document.getElementById('resTime').textContent = fmt(G.playT);
-  document.getElementById('resBest').textContent = (isNew ? '新記録！ ' : '') + 'ベスト ' + fmt(best);
-  document.getElementById('result').classList.add('on');
+  const clear = G.mode === 'clear', val = clear ? clearTime() : G.score, el = id => document.getElementById(id);
+  const wasLocked = STAGE_ORDER.filter(id => !isUnlocked(id));
+  const key = bestKey(G.mode, G.stageId, G.hamId), prev = store.num(key), better = prev === null || (clear ? val < prev : val > prev);
+  if (better) store.set(key, val);
+  const ck = comboKey(G.mode, G.stageId, G.hamId), prevC = store.num(ck), betterC = prevC === null || G.maxCombo > prevC;
+  if (betterC) store.set(ck, G.maxCombo);
+  const show = v => clear ? fmt(v) : v + '個';
+  el('resTitle').textContent = clear ? 'ぜんぶなくなった！' : 'タイムアップ！';
+  el('resTime').textContent = show(val);
+  el('resBest').textContent = (better && prev !== null ? '新記録！ ' : '') + 'ベスト ' + show(better ? val : prev);
+  // メダルと、次の目標
+  const medal = clear ? medalFor(G.stageId, val) : null, me = el('resMedal');
+  me.style.display = medal ? '' : 'none'; if (medal) { me.textContent = medal.name; me.style.background = medal.col; }
+  const lines = [];
+  if (clear) {
+    const next = (medal ? MEDALS.indexOf(medal) : MEDALS.length) - 1;
+    if (next >= 0) lines.push(`${MEDALS[next].name}メダルは ${fmt(TARGETS[G.stageId][next])} 以内`);
+    if (G.bonus) lines.push(`ラッキーゴールで −${G.bonus}秒`);
+  }
+  lines.push(`最高コンボ ${G.maxCombo} HIT` + (betterC ? (prevC !== null ? '（新記録！）' : '') : `（ベスト ${prevC}）`));
+  el('resInfo').textContent = lines.join('\n');
+  const opened = wasLocked.filter(isUnlocked);
+  el('resUnlock').textContent = opened.length ? `「${STAGES[opened[0]].name}」で遊べるようになった！` : '';
+  el('result').classList.add('on');
 }
 document.getElementById('resAgain').onclick = () => { Sfx.play('ui'); resetRoom(); };
 document.getElementById('resMenu').onclick = () => { Sfx.play('ui'); toMenu(); };
@@ -1240,8 +1306,9 @@ function render() {
   g.restore();
   // ---- HUD（画面固定） ----
   panel(g, 14, 8, 400, 92);
-  textOL(g, 'タイム ' + fmt(G_.playT), 38, 42, 46, [1,.95,.5], OL, 9, 'left');
-  textOL(g, MODES[G_.mode].name + 'モード', 40, 80, 24, WHITE, OL, 6, 'left');
+  const endless = G_.mode === 'endless', remain = Math.max(0, ENDLESS_TIME - G_.playT), hurry = endless && remain <= 10;
+  textOL(g, 'タイム ' + fmt(endless ? Math.ceil(remain * 10) / 10 : clearTime()), 38, 42, 46, hurry ? [1,.5,.45] : [1,.95,.5], OL, 9, 'left');
+  textOL(g, MODES[G_.mode].name + 'モード' + (endless ? `　${G_.score}個 入れた` : ''), 40, 80, 24, WHITE, OL, 6, 'left');
   panel(g, VIEW.w - 454, 8, 430, 48);
   textOL(g, `${G_.st.name} ／ ${HAMSTERS[G_.hamId].name}`, VIEW.w - 239, 33, 26, WHITE, OL, 6);
   // 位置バー（ゴミ箱は右のはしにある）
@@ -1290,13 +1357,26 @@ function buildMenu() {
     const el = $(row); el.innerHTML = '';
     for (const id of Object.keys(data)) {
       const b = document.createElement('button'); b.className = 'opt' + (sel[key] === id ? ' sel' : ''); b.textContent = data[id].name; b.dataset.id = id;
-      b.onclick = () => { sel[key] = id; try { localStorage.setItem('hamster.sel', JSON.stringify(sel)); } catch (e) {} Sfx.init(); Sfx.play('ui', .6); refresh(); };
+      if (key === 'stage') {
+        if (!isUnlocked(id)) {
+          b.classList.add('locked'); b.textContent = '🔒 ' + data[id].name; b.setAttribute('aria-disabled', 'true');
+          b.onclick = () => { Sfx.init(); Sfx.play('soft', .8); $('dStage').textContent = `クリアモードで「${STAGES[STAGE_ORDER[STAGE_ORDER.indexOf(id) - 1]].name}」をクリアすると遊べる`; };
+          el.appendChild(b); continue;
+        }
+        const t = stageBest('clear', id), md = t === null ? null : medalFor(id, t);
+        if (md) { const m = document.createElement('span'); m.className = 'medal'; m.textContent = md.name; m.style.background = md.col; b.appendChild(m); }
+      }
+      b.onclick = () => { sel[key] = id; store.set('hamster.sel', JSON.stringify(sel)); Sfx.init(); Sfx.play('ui', .6); refresh(); };
       el.appendChild(b);
     }
   };
   function refresh() {
     mk('rowMode', 'dMode', MODES, 'mode'); mk('rowStage', 'dStage', STAGES, 'stage'); mk('rowHam', 'dHam', HAMSTERS, 'ham');
-    $('dMode').textContent = MODES[sel.mode].desc; $('dStage').textContent = STAGES[sel.stage].desc; $('dHam').textContent = HAMSTERS[sel.ham].desc;
+    $('dMode').textContent = MODES[sel.mode].desc;
+    const best = stageBest(sel.mode, sel.stage);
+    $('dStage').textContent = sel.mode === 'clear'
+      ? '目標タイム　' + MEDALS.map((m, i) => `${m.name} ${fmt(TARGETS[sel.stage][i]).slice(0, -2)}`).join('・') + (best === null ? '' : `　ベスト ${fmt(best)}`)
+      : STAGES[sel.stage].desc + (best === null ? '' : `　ベスト ${best}個`); $('dHam').textContent = HAMSTERS[sel.ham].desc;
     for (const p of previews) p.setup(HAMSTERS[sel.ham]);
     for (const p of previews) { p.fixedR = 78; p.omega = 0; }
   }
