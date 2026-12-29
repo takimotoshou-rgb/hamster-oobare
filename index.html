@@ -116,7 +116,7 @@ body.touch.play #dash{display:none}
 const VIEW = {w: 1920, h: 1080};
 const WORLD_W = 2880;
 const ROOM = {x: 30, y: 150, w: 2820, h: 880}; ROOM.r = ROOM.x + ROOM.w; ROOM.b = ROOM.y + ROOM.h;
-const SIDE_H = 22;
+const SIDE_H = 46;
 const BIN_S = 1.3;
 const OL = [0.30, 0.17, 0.15];
 const ITEM_MULT = 1.5, CLEAR_SCALE = 1.3, LUCKY_N = 7, LUCKY_SCALE = 1.2;
@@ -587,13 +587,21 @@ function buildStageBG(st) {
   g.fillStyle = rgba(st.floor); g.fillRect(R.x, R.y, R.w, R.h);
   floorPattern(g, st);
   // 窓の光
-  const a = st.style === 'junk' ? .06 : .10;
+  const a = st.style === 'junk' ? .09 : .17;
   for (const off of [0, 1440]) for (const hv of [[WIN.x + 4, WIN.x + WIN.w / 2 - 10], [WIN.x + WIN.w / 2 + 10, WIN.x + WIN.w - 4]]) {
     const x0 = hv[0] + off, x1 = hv[1] + off;
     poly(g, [[x0, R.y], [x1, R.y], [x1 + 260, R.y + 430], [x0 + 260, R.y + 430]], [1,.97,.82], null, 0, a);
   }
   for (let i = 0; i < 6; i++) { g.fillStyle = `rgba(0,0,0,${0.13 - i * 0.02})`; g.fillRect(R.x, R.y + i * 5, R.w, 5); }
-  for (const dc of st.deco) drawRug(g, dc);
+  // 奥は暗く、手前は明るく
+  { const q = g.createLinearGradient(0, R.y, 0, R.b); q.addColorStop(0, 'rgba(60,20,70,.13)'); q.addColorStop(.45, 'rgba(60,20,70,.02)'); q.addColorStop(1, 'rgba(255,240,205,.16)'); g.fillStyle = q; g.fillRect(R.x, R.y, R.w, R.h); }
+  // 壁が床に落とす影
+  { const q = g.createLinearGradient(0, R.y, 0, R.y + 95); q.addColorStop(0, 'rgba(50,15,60,.28)'); q.addColorStop(1, 'rgba(50,15,60,0)'); g.fillStyle = q; g.fillRect(R.x, R.y, R.w, 95); }
+  for (const [x, d] of [[R.x, 1], [R.r, -1]]) { const q = g.createLinearGradient(x, 0, x + d * 90, 0); q.addColorStop(0, 'rgba(50,15,60,.14)'); q.addColorStop(1, 'rgba(50,15,60,0)'); g.fillStyle = q; g.fillRect(Math.min(x, x + d * 90), R.y, 90, R.h); }
+  // 壁：上を暗く、下に厚みのある幅木
+  { const q = g.createLinearGradient(0, 0, 0, R.y); q.addColorStop(0, 'rgba(20,10,40,.30)'); q.addColorStop(.7, 'rgba(20,10,40,0)'); g.fillStyle = q; g.fillRect(R.x, 0, R.w, R.y);
+    const c = dk(st.wall, .14); g.fillStyle = rgba(c); g.fillRect(R.x, R.y - 16, R.w, 20); g.fillStyle = rgba(lt(st.wall, .5)); g.fillRect(R.x, R.y - 18, R.w, 4); g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(R.x, R.y + 3, R.w, 3); }
+  for (const dc of st.deco) { const [x, y, w, h] = dc.rect; for (let i = 0; i < 5; i++) { g.fillStyle = 'rgba(0,0,0,.06)'; g.beginPath(); if (dc.type === 'roundrug') g.ellipse(x + w / 2 + 6, y + h / 2 + 11, w / 2 + i * 2, h / 2 + i * 2, 0, 0, 7); else g.roundRect(x + 6 - i * 2, y + 11 - i * 2, w + i * 4, h + i * 4, 12); g.fill(); } drawRug(g, dc); }
   floorExtras(g, st);
   // 周辺減光
   g.save(); g.translate(R.x + R.w / 2, R.y + R.h / 2); g.scale(R.w / R.h, 1);
@@ -608,8 +616,9 @@ const FM = 140;
 function drawFurniture(g, f, st) {
   const [rx, ry, rw, rh] = f.rect, col = f.color, junk = st.style === 'junk';
   const top = {x: rx, y: ry - SIDE_H, w: rw, h: rh}, front = {x: rx, y: ry + rh - SIDE_H - 8, w: rw, h: SIDE_H + 8};
-  softShadow(g, rx, ry, rw, rh, [10, 16], 16, .06);
+  softShadow(g, rx, ry, rw, rh, [26, 30], 16, .055);
   rrect(g, front.x, front.y, front.w, front.h, 10, dk(col, .3), dk(col, .55), 3);
+  { const q = g.createLinearGradient(0, front.y, 0, front.y + front.h); q.addColorStop(0, 'rgba(0,0,0,0)'); q.addColorStop(1, 'rgba(0,0,0,.38)'); g.fillStyle = q; g.beginPath(); g.roundRect(front.x, front.y, front.w, front.h, 10); g.fill(); }
   rrect(g, top.x, top.y, top.w, top.h, 10, col, dk(col, .5), 3);
   rrect(g, top.x + 10, top.y + 7, top.w - 20, 7, 6, WHITE, null, 0, .14);
   if (f.kind === 'desk') {
@@ -1058,7 +1067,7 @@ function freePosition(avoidView) {
     else { x = rnd(ROOM.x + 60, ROOM.r - 60); y = rnd(ROOM.y + 60, ROOM.b - 60); }
     x = clamp(x, ROOM.x + 60, ROOM.r - 60);
     let ok = true;
-    for (const f of G.furn) if (f.alive && x > f.x - 34 && x < f.x + f.w + 34 && y > f.y - 34 && y < f.y + f.h + 34) { ok = false; break; }
+    for (const f of G.furn) if (f.alive && x > f.x - 34 && x < f.x + f.w + 34 && y > f.y - SIDE_H - 34 && y < f.y + f.h + 34) { ok = false; break; }
     if (ok && Math.hypot(x - G.bin.x, y - G.bin.y) < 130 * BIN_S) ok = false;
     if (ok && !avoidView && Math.hypot(x - G.ham.cx, y - G.ham.cy) < 170) ok = false;
     if (ok && !avoidView) for (const it of G.items) if (Math.hypot(it.x - x, it.y - y) < 54) { ok = false; break; }
@@ -1191,11 +1200,12 @@ function physics(dt) {
     if (it.y > ROOM.b - rr) { it.y = ROOM.b - rr; if (it.vy > 0) { hit = Math.max(hit, it.vy); it.vy = -it.vy * .35; } }
     for (const f of G.furn) {
       if (!f.alive) continue;
-      const cx = clamp(it.x, f.x, f.x + f.w), cy = clamp(it.y, f.y, f.y + f.h), dx = it.x - cx, dy = it.y - cy, d2 = dx * dx + dy * dy;
+      const fy = f.y - SIDE_H;   // 見た目の奥のふちに合わせる
+      const cx = clamp(it.x, f.x, f.x + f.w), cy = clamp(it.y, fy, f.y + f.h), dx = it.x - cx, dy = it.y - cy, d2 = dx * dx + dy * dy;
       if (d2 < rr * rr) {
         let nx, ny, pen;
         if (d2 > 1e-6) { const d = Math.sqrt(d2); nx = dx / d; ny = dy / d; pen = rr - d; }
-        else { const l = it.x - f.x, r = f.x + f.w - it.x, t = it.y - f.y, b = f.y + f.h - it.y, m = Math.min(l, r, t, b); nx = ny = 0; if (m === l) nx = -1; else if (m === r) nx = 1; else if (m === t) ny = -1; else ny = 1; pen = m + rr; }
+        else { const l = it.x - f.x, r = f.x + f.w - it.x, t = fy < ROOM.y + 80 ? 1e9 : it.y - fy, b = f.y + f.h - it.y, m = Math.min(l, r, t, b); nx = ny = 0; if (m === l) nx = -1; else if (m === r) nx = 1; else if (m === t) ny = -1; else ny = 1; pen = m + rr; }
         it.x += nx * pen; it.y += ny * pen; const vn = it.vx * nx + it.vy * ny;
         if (vn < 0) { it.vx -= 1.3 * vn * nx; it.vy -= 1.3 * vn * ny; hit = Math.max(hit, -vn); }
       }
@@ -1256,7 +1266,7 @@ function update(dt) {
     }
     for (const f of g.furn) {
       if (!f.alive) continue;
-      const cx2 = clamp(hm.x, f.x, f.x + f.w), cy2 = clamp(hm.y, f.y - 22, f.y + f.h);
+      const cx2 = clamp(hm.x, f.x, f.x + f.w), cy2 = clamp(hm.y, f.y - SIDE_H, f.y + f.h);
       if (hm.z < hm.body_r * 1.9 && spd > 300 && Math.hypot(hm.x - cx2, hm.y - cy2) < hm.body_r * 1.5 + 8 && g.t - f.last > .1) hitFurniture(f, cx2, cy2, spd, hm);
     }
   }
