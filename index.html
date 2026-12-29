@@ -259,6 +259,78 @@ const medalFor = (stage, time) => { const i = TARGETS[stage].findIndex(t => time
 /* ひとつ前のステージをクリアモードでクリアすると解放 */
 function isUnlocked(stage) { const i = STAGE_ORDER.indexOf(stage); return i <= 0 || stageBest('clear', STAGE_ORDER[i - 1]) !== null; }
 
+/* ---------- 熱血実況の「ゴーーール！」（声の波形を計算で合成。ファイル不使用） ---------- */
+const Shout = (() => {
+  const SR = 24000, N = 3, done = [];
+  let crowd = null;
+  /* f0（声の高さ）・F1-F3（口の形）・amp（声）・nz（息や破裂音）を時間で並べ、声道フィルターに通す */
+  function sing(keys, dur, scale, rough, seed) {
+    const n = Math.floor(dur * SR), out = new Float32Array(n), rng = seeded(seed), T = 1 / SR;
+    const st = Array.from({length: 5}, () => [0, 0]), co = Array.from({length: 5}, () => [1, 0, 0]), bw = [110, 130, 190, 260, 380];
+    let ph = 0, odd = 0, jit = 1, prev = 0, k = 0, cur = keys[0].slice(1);
+    for (let i = 0; i < n; i++) {
+      const t = i * T;
+      if (i % 24 === 0) {
+        while (k < keys.length - 2 && keys[k + 1][0] <= t) k++;
+        const a = keys[k], b = keys[k + 1], u = clamp((t - a[0]) / Math.max(b[0] - a[0], 1e-4), 0, 1);
+        for (let j = 0; j < 6; j++) cur[j] = a[j + 1] + (b[j + 1] - a[j + 1]) * u;
+        [cur[1], cur[2], cur[3], 3500, 4500].forEach((f, j) => { const R = Math.exp(-Math.PI * bw[j] * T), B = 2 * R * Math.cos(2 * Math.PI * f * scale * T), C = -R * R; co[j][0] = 1 - B - C; co[j][1] = B; co[j][2] = C; });
+      }
+      const vib = 1 + .022 * Math.sin(6.2832 * 5.8 * t) * clamp(t * 1.5, 0, 1);
+      ph += cur[0] * vib * jit * T;
+      if (ph >= 1) { ph -= 1; odd ^= 1; jit = 1 + (rng() - .5) * .035 * rough; }
+      const gl = ph < .42 ? .5 * (1 - Math.cos(Math.PI * ph / .42)) : ph < .56 ? Math.cos(Math.PI / 2 * (ph - .42) / .14) : 0;
+      const src = (gl - prev) * 6 * (odd ? 1 - .32 * rough : 1); prev = gl;
+      const nz = (rng() * 2 - 1);
+      let x = src * cur[4] + nz * (cur[5] * .5 + cur[4] * .05 * rough);
+      for (let j = 0; j < 5; j++) { const c = co[j], z = st[j], y = c[0] * x + c[1] * z[0] + c[2] * z[1]; z[1] = z[0]; z[0] = y; x = y; }
+      out[i] = x;
+    }
+    for (let i = n - 1; i > 0; i--) out[i] -= .95 * out[i - 1];   // 高めの成分を強めて、張りあげた声に
+    return out;
+  }
+  const norm = (a, peak) => { let m = 1e-6; for (const v of a) m = Math.max(m, Math.abs(v)); for (let i = 0; i < a.length; i++) a[i] *= peak / m; return a; };
+  /* 「ゴ（ー）ル」を1回ぶん並べる。hold=のばす秒、p0→p1=声の高さ */
+  function goru(K, t, hold, p0, p1, tail = .16) {
+    K.push([t, p0 * .8, 300, 1500, 2300, 0, 0], [t + .025, p0 * .8, 300, 1500, 2300, .12, .9], [t + .045, p0 * .85, 380, 1300, 2400, .6, .25],
+      [t + .1, p0, 600, 950, 2700, 1, 0], [t + .1 + hold * .45, p1, 660, 1000, 2800, 1.05, 0], [t + .1 + hold, p1 * 1.02, 620, 960, 2750, 1, 0]);
+    const e = t + .1 + hold;
+    K.push([e + .035, p1 * .95, 400, 1250, 1900, .3, 0], [e + .07, p1 * .97, 430, 1250, 2350, .85, 0], [e + .07 + tail, p1 * .78, 400, 1200, 2350, .5, 0], [e + .12 + tail, p1 * .7, 380, 1200, 2350, 0, 0]);
+    return e + .12 + tail;
+  }
+  const LINES = [
+    K => goru(K, 0, 1.95, 235, 415, .22),                                                          // ゴーーーーーール！！
+    K => { let t = 0; for (let i = 0; i < 3; i++) t = goru(K, t, .07, 270 + i * 25, 300 + i * 28, .02) - .04; return goru(K, t, 1.35, 300, 430, .2); },   // ゴルゴルゴル ゴーーール！！
+    K => goru(K, goru(K, 0, .4, 250, 340, .07) + .03, 1.45, 290, 440, .22),                        // ゴール！ ゴーーーール！！
+  ];
+  function makeCrowd() {
+    const dur = 3.4, n = Math.floor(dur * SR), out = new Float32Array(n), rng = seeded(77);
+    for (let v = 0; v < 7; v++) {
+      const f = 130 + v * 27 + rng() * 20, t0 = .1 + rng() * .3;
+      const a = sing([[0, f, 450, 850, 2500, 0, 0], [t0, f, 450, 850, 2500, 0, 0], [t0 + .35, f * 1.35, 700, 1100, 2600, 1, .1], [2.0, f * 1.3, 720, 1150, 2600, .8, .1], [dur, f, 600, 1000, 2500, 0, 0]], dur, .92 + rng() * .2, .8, 100 + v);
+      norm(a, .16); for (let i = 0; i < n; i++) out[i] += a[i];
+    }
+    let l1 = 0, l2 = 0; const ns = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const x = rng() * 2 - 1; l1 += (x - l1) * .32; l2 += (l1 - l2) * .07; const t = i / SR; ns[i] = (l1 - l2) * Math.min(t / .4, 1) * clamp((dur - t) / 1.4, 0, 1) * (1 + .2 * Math.sin(t * 23) * Math.sin(t * 7.3)); }
+    norm(ns, .5); for (let i = 0; i < n; i++) out[i] += ns[i];
+    return norm(out, .42);
+  }
+  function make(i) {
+    if (done[i]) return done[i];
+    if (!crowd) crowd = makeCrowd();
+    const K = [], len = LINES[i](K), a = norm(sing(K, len, 1.06, 1, 11 + i), 1), b = norm(sing(K.map(q => [q[0], q[1] * .76, ...q.slice(2)]), len, .97, .7, 31 + i), .4);
+    const n = Math.floor(Math.max(len + .5, 3.4) * SR), out = new Float32Array(n), d2 = Math.floor(.05 * SR);
+    for (let j = 0; j < a.length; j++) { out[j] += Math.tanh(a[j] * 2.6); if (j + d2 < n) out[j + d2] += b[j]; }   // 声を割れさせる＋相方の声
+    for (const [sec, g] of [[.11, .22], [.23, .13]]) { const d = Math.floor(sec * SR); for (let j = n - 1; j >= d; j--) out[j] += out[j - d] * g; }       // スタジアムの反響
+    for (let j = 0; j < n && j < crowd.length; j++) out[j] += crowd[j];
+    return done[i] = norm(out, .95);
+  }
+  let next = Math.floor(Math.random() * N);
+  return {SR, N, make, ready: () => done.filter(Boolean).length === N, pick() { next = (next + 1) % N; return next; }};
+})();
+/* 読み込み後の空き時間に1つずつ作っておく（遊んでいる最中に引っかからないように） */
+for (let i = 0; i < Shout.N; i++) setTimeout(() => Shout.make(i), 250 + i * 150);
+
 /* ---------- 効果音（WebAudioで生成。ファイル不使用） ---------- */
 const Sfx = (() => {
   let ac = null, master = null, noiseBuf = null, whoosh = null, muted = false;
@@ -266,13 +338,26 @@ const Sfx = (() => {
   function init() {
     if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-    ac = new AC(); master = ac.createGain(); master.gain.value = muted ? 0 : 0.55; master.connect(ac.destination);
+    ac = new AC(); master = ac.createGain(); master.gain.value = muted ? 0 : 0.55;
+    const lim = ac.createDynamicsCompressor(); lim.threshold.value = -5; lim.knee.value = 4; lim.ratio.value = 14; lim.attack.value = .002; lim.release.value = .12; master.connect(lim); lim.connect(ac.destination);   // 音が重なっても割れないように
     noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
     const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const src = ac.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
     const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 500; bp.Q.value = 0.8;
     const gn = ac.createGain(); gn.gain.value = 0; src.connect(bp); bp.connect(gn); gn.connect(master); src.start();
     whoosh = {bp, gn};
+    Music.start(ac, master, noiseBuf);
+  }
+  /* 光っているゴミのゴール：実況の絶叫。叫んでいる間はBGMを下げる */
+  let shoutEnd = 0, shoutSrc = null; const shoutBuf = [];
+  function shout() {
+    if (!ac || muted) return;
+    const i = Shout.pick();
+    if (!shoutBuf[i]) { const d = Shout.make(i); shoutBuf[i] = ac.createBuffer(1, d.length, Shout.SR); shoutBuf[i].getChannelData(0).set(d); }
+    if (shoutSrc) try { shoutSrc.stop(); } catch (e) {}
+    if ('speechSynthesis' in window) speechSynthesis.cancel();
+    const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = shoutBuf[i]; s.playbackRate.value = rnd(.97, 1.05); g.gain.value = 1.25; s.connect(g); g.connect(master); s.start(); shoutSrc = s;
+    shoutEnd = performance.now() + 2600; Music.duck(2.4);
   }
   function env(g, t, a, peak, dur) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(peak, 0.0002), t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); }
   function tone(type, f0, f1, dur, vol, t0 = 0) {
@@ -315,13 +400,74 @@ const Sfx = (() => {
   let lastVoice = 0;
   function voice(text = 'ゴーーーール！', pitch = 1.5) {
     if (muted || !('speechSynthesis' in window)) return;
-    const n = performance.now(); if (n - lastVoice < 900 && text === 'ゴーーーール！') return; lastVoice = n;
+    const n = performance.now(); if (n < shoutEnd) return; if (n - lastVoice < 900 && text === 'ゴーーーール！') return; lastVoice = n;
     try {
       const u = new SpeechSynthesisUtterance(text); u.lang = 'ja-JP'; u.rate = 0.95; u.pitch = pitch; u.volume = 1;
       speechSynthesis.cancel(); speechSynthesis.speak(u);
     } catch (e) { /* 音声が無い環境では何もしない */ }
   }
-  return {init, play, spin, voice, toggle() { muted = !muted; if (master) master.gain.value = muted ? 0 : 0.55; if (muted && whoosh) whoosh.gn.gain.value = 0; return muted; }, get muted() { return muted; }};
+  document.addEventListener('visibilitychange', () => { if (!ac) return; if (document.hidden) ac.suspend(); else ac.resume(); });   // 別タブの間は音を止める
+  return {init, play, spin, voice, shout, toggle() { muted = !muted; if (master) master.gain.value = muted ? 0 : 0.55; if (muted && whoosh) whoosh.gn.gain.value = 0; return muted; }, get muted() { return muted; }};
+})();
+
+/* ---------- BGM（コードで作曲。明るくドタバタした16小節のくり返し） ---------- */
+const Music = (() => {
+  // [根音, コード（半音）, メロディ8分音符×8（0は休み）]
+  const BARS = [
+    [48, [0,4,7], [76,0,79,76,72,0,74,76]], [45, [0,3,7], [76,0,72,69,72,0,0,0]], [41, [0,4,7], [77,0,81,77,72,0,74,77]], [43, [0,4,7], [79,0,74,71,74,0,0,0]],
+    [48, [0,4,7], [76,79,84,79,76,0,79,0]], [45, [0,3,7], [81,0,79,76,72,0,76,0]], [50, [0,3,7], [77,76,74,77,81,0,77,0]], [43, [0,4,7], [79,0,83,0,79,77,74,71]],
+    [41, [0,4,7], [81,0,81,79,77,0,72,0]], [43, [0,4,7], [79,0,79,77,74,0,71,0]], [40, [0,3,7], [79,0,76,0,71,74,76,79]], [45, [0,3,7], [76,0,72,0,69,0,0,0]],
+    [41, [0,4,7], [72,77,81,77,84,0,81,0]], [43, [0,4,7], [83,0,79,74,79,0,83,0]], [48, [0,4,7], [84,0,79,0,76,79,84,0]], [48, [0,4,7], [84,0,0,0,79,0,67,0]]];
+  // ステージごとに速さ・高さ・音色を変える。ゴミ屋敷は短調であやしく
+  const SONGS = {
+    menu:  {bpm: 126, key: 0, lead: 'triangle', vol: .75, soft: true},
+    study: {bpm: 156, key: 0, lead: 'square', vol: 1},
+    girl:  {bpm: 148, key: 5, lead: 'triangle', vol: 1, bell: true},
+    junk:  {bpm: 150, key: -3, lead: 'sawtooth', vol: 1, minor: true},
+  };
+  let ac = null, out = null, nz = null, song = SONGS.menu, step = 0, t = 0, rush = false;
+  const hz = m => 440 * Math.pow(2, (m - 69) / 12);
+  function note(type, m, at, dur, v) {
+    const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = hz(m);
+    g.gain.setValueAtTime(.0001, at); g.gain.exponentialRampToValueAtTime(v, at + .008); g.gain.exponentialRampToValueAtTime(.0001, at + dur);
+    o.connect(g); g.connect(out); o.start(at); o.stop(at + dur + .02); return o;
+  }
+  function hit(freq, type, at, dur, v) {
+    const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = nz; f.type = type; f.frequency.value = freq;
+    g.gain.setValueAtTime(v, at); g.gain.exponentialRampToValueAtTime(.0001, at + dur); s.connect(f); f.connect(g); g.connect(out); s.start(at, Math.random() * .5); s.stop(at + dur + .02);
+  }
+  function playStep(at, e) {
+    const s = song, bar = BARS[Math.floor(step / 8) % 16], i = step % 8, second = Math.floor(step / 128) % 2 === 1;
+    const fit = m => { const pc = ((m % 12) + 12) % 12; return m + s.key - (s.minor && (pc === 4 || pc === 9) ? 1 : 0); };
+    if (i % 2 === 0) note('triangle', fit(i % 4 === 0 ? bar[0] : bar[0] + 7) - (i === 6 ? 12 : 0), at, e * 1.5, .34);      // ズン
+    else for (const c of bar[1]) note(s.soft ? 'sine' : 'square', fit(bar[0] + 12 + c), at, e * .7, s.soft ? .06 : .035);   // チャ
+    const m = bar[2][i];
+    if (m) {
+      const n = fit(m), long = bar[2][(i + 1) % 8] === 0 && i < 7;
+      note(s.lead, n, at, e * (long ? 1.8 : .95), s.lead === 'triangle' ? .2 : .085);
+      if (s.bell) note('sine', n + 12, at, e * 2.2, .09);
+      if (second) note('sine', n - 12, at, e * 1.2, .1);
+    }
+    if (!s.soft) {
+      if (i % 4 === 0) { const o = note('sine', 45, at, .16, .5); o.frequency.setValueAtTime(150, at); o.frequency.exponentialRampToValueAtTime(48, at + .12); }
+      if (i % 4 === 2) hit(1800, 'bandpass', at, .12, .3);
+    }
+    hit(7500, 'highpass', at, .035, i % 2 ? .1 : .05);
+    if (!s.soft && step % 64 === 63) hit(1800, 'bandpass', at + e / 2, .1, .25);
+  }
+  function tick(ahead = .25) {
+    if (!ac || (ac.state === 'suspended' && ahead === .25)) return;
+    if (t < ac.currentTime) t = ac.currentTime + .05;
+    while (t < ac.currentTime + ahead) { const e = 30 / (song.bpm * (rush ? 1.22 : 1)); playStep(t, e); t += e; step++; }
+  }
+  const LEVEL = 1.2;
+  return {
+    tick, SONGS,
+    start(a, master, noise) { ac = a; nz = noise; out = ac.createGain(); out.gain.value = LEVEL * song.vol; out.connect(master); t = ac.currentTime + .08; setInterval(() => tick(), 60); },
+    set(id) { if (song === SONGS[id]) return; song = SONGS[id]; step = 0; rush = false; if (out) out.gain.setTargetAtTime(LEVEL * song.vol, ac.currentTime, .05); },
+    rush(on) { rush = on; },
+    duck(sec) { if (!out) return; const n = ac.currentTime; out.gain.cancelScheduledValues(n); out.gain.setTargetAtTime(LEVEL * song.vol * .3, n, .04); out.gain.setTargetAtTime(LEVEL * song.vol, n + sec, .25); },
+  };
 })();
 
 /* ====================================================================
@@ -926,7 +1072,7 @@ function startGame() {
   for (const [k, n] of Object.entries(st.items)) for (let i = 0; i < n; i++) G.dropKinds.push(k);
   { const o = HAMSTERS[HAM_ORDER[(HAM_ORDER.indexOf(sel.ham) + 1) % HAM_ORDER.length]], d = HAMSTERS[sel.ham]; G.buddy = new Hamster(Object.assign({}, d, {color: o.color, belly: o.belly, stripe: o.stripe, brow: o.brow})); }
   G.ham.place(VIEW.w / 2, ROOM.y + ROOM.h / 2); G.buddy.place(VIEW.w / 2, ROOM.y + ROOM.h / 2); G.buddy.angle = Math.PI; G.buddy.place(VIEW.w / 2, ROOM.y + ROOM.h / 2);
-  buildFurn(); spawnInitial();
+  buildFurn(); spawnInitial(); Music.set(sel.stage);
   state = 'play'; G.plane = 0; setPlaneLabel();
   document.getElementById('menu').classList.remove('on'); document.getElementById('result').classList.remove('on');
   document.body.classList.add('play'); canvas.classList.remove('menu');
@@ -951,7 +1097,7 @@ function freePosition(avoidView) {
   return [rnd(ROOM.x + 80, ROOM.r - 80), rnd(ROOM.y + 80, ROOM.b - 80)];
 }
 function spawnInitial() {
-  G.items.length = 0; G.cleared = false; G.clearT = 0; G.playT = 0; G.timerOn = false; G.combo = 0; G.comboT = 0; G.maxCombo = 0; G.goals = 0; G.score = 0; G.bonus = 0; G.spawnT = 1.2; G.banner = null; G.jack = null;
+  G.items.length = 0; G.cleared = false; G.clearT = 0; G.playT = 0; G.timerOn = false; G.combo = 0; G.comboT = 0; G.maxCombo = 0; G.goals = 0; G.score = 0; G.bonus = 0; G.spawnT = 1.2; G.banner = null; G.jack = null; Music.rush(false);
   const sc = G.mode === 'clear' ? CLEAR_SCALE : 1;
   for (const [k, n] of Object.entries(G.st.items)) for (let i = 0; i < Math.round(n * ITEM_MULT); i++) { const p = freePosition(false); G.items.push(new Item(k, p[0], p[1], sc)); }
   if (G.mode === 'clear') { const cand = G.items.filter(i => i.mass <= 1.0 && !i.lucky); for (let n = 0; n < LUCKY_N && cand.length; n++) { const it = cand.splice(Math.floor(Math.random() * cand.length), 1)[0]; makeLucky(it); } }
@@ -964,7 +1110,7 @@ function cyclePlane() {
   floatText(['ぐるぐる（よこ）', 'たてぐるぐる！（左右）', 'たてぐるぐる！（上下）'][G.plane], G.ham.cx, G.ham.cy - 140, [.8, 1, .9], 52);
 }
 function resetRoom() { if (!G) return; buildFurn(); spawnInitial(); state = 'play'; floatText('お片付け！（すぐ散らかす）', viewCenter()[0], viewCenter()[1] - 120, [.8, 1, .9], 56); }
-function toMenu() { state = 'menu'; window.__refreshMenu(); Sfx.spin(0); document.getElementById('menu').classList.add('on'); document.getElementById('result').classList.remove('on'); document.body.classList.remove('play'); canvas.classList.add('menu'); inp.left = inp.right = inp.space = inp.dash = false; }
+function toMenu() { state = 'menu'; Music.set('menu'); Music.rush(false); window.__refreshMenu(); Sfx.spin(0); document.getElementById('menu').classList.add('on'); document.getElementById('result').classList.remove('on'); document.body.classList.remove('play'); canvas.classList.add('menu'); inp.left = inp.right = inp.space = inp.dash = false; }
 function viewCenter() { return [G.camX, ROOM.y + ROOM.h / 2]; }
 
 /* ---------- 演出（粒・煙・爆発・文字） ---------- */
@@ -1011,7 +1157,7 @@ function kick(it, spd, h) {
 const JACK = ['スーパーゴール！！', 'ミラクルゴール！', '超スーパーゴール！！！', '超ハイパーミラクルゴール！！', 'ッッッッゴーーール！！！'];
 function jackpot(it) {
   it.gone = true; it.gx = G.bin.x; it.gy = G.bin.y; G.goals++;
-  const jt = JACK[Math.floor(Math.random() * JACK.length)]; Sfx.play('jackpot', 1); Sfx.voice(jt, 1.8); G.jack = {text: jt, age: 0}; G.flash = .7; G.binPulse = 2;
+  const jt = JACK[Math.floor(Math.random() * JACK.length)]; Sfx.play('jackpot', .6); Sfx.shout(); G.jack = {text: jt, age: 0}; G.flash = .7; G.binPulse = 2;
   const bx = G.bin.x, by = G.bin.y; for (const o of [[0, -20], [-260, 40], [260, 40], [-130, -120], [130, -120]]) confetti(bx + o[0], by + o[1]);
   for (let i = 0; i < 5; i++) starburst(bx + rnd(-160, 160), by + rnd(-200, 40), rnd(90, 160));
   burst(bx, by, [1,.9,.3], 60, 900); 
@@ -1142,6 +1288,7 @@ function update(dt) {
   let alive = 0; for (const it of g.items) if (!it.gone) alive++;
   if (g.mode === 'endless' && !g.cleared) {
     const remain = ENDLESS_TIME - g.playT;
+    Music.rush(remain <= 10 && remain > 0);
     if (remain <= 10 && remain > 0 && Math.ceil(remain) !== Math.ceil(remain + dt)) Sfx.play('tick', 1, remain <= 3 ? 1.5 : 1);
     if (remain <= 0) {
       g.playT = ENDLESS_TIME; g.cleared = true; g.clearT = 0; g.combo = 0; g.jack = null; state = 'clear'; showBanner('タイムアップ！'); Sfx.play('goal', 1);
@@ -1275,6 +1422,17 @@ function drawSwoosh(g) {
   }
   disc(g, h.cx, h.cy, 9, OL); disc(g, h.cx, h.cy, 6.5, [1,.4,.5]); disc(g, h.cx - 2, h.cy - 2, 2.2, WHITE);
 }
+/* ゴミ箱が画面の外にあるとき、その方向を矢印で教える */
+function drawBinGuide(g) {
+  const sx = G.bin.x - (G.camX - VIEW.w / 2), side = sx > VIEW.w - 20 ? 1 : (sx < 20 ? -1 : 0); if (!side) return;
+  const bob = Math.sin(G.t * 7) * 9, edge = side > 0 ? VIEW.w : 0, y = clamp(G.bin.y - 30, 200, VIEW.h - 190), X = d => edge - side * d;
+  g.save(); g.translate(side * bob, 0);
+  poly(g, [[X(16), y], [X(74), y - 56], [X(74), y - 24], [X(106), y - 24], [X(106), y + 24], [X(74), y + 24], [X(74), y + 56]], [1,.86,.2], OL, 7);
+  panel(g, X(172) - 62, y - 62, 124, 124);
+  g.save(); g.translate(X(172), y - 26); g.scale(.55, .55); drawBin(g, 0, 0, G.st.binColor, G.binPulse); g.restore();
+  textOL(g, 'ゴミ箱', X(172), y + 40, 30, WHITE, OL, 7);
+  g.restore();
+}
 function panel(g, x, y, w, h) { rrect(g, x, y, w, h, 26, [.42,.22,.65], [1,1,1], 4, .78); }
 function render() {
   const g = ctx, G_ = G; g.setTransform(renderScale, 0, 0, renderScale, 0, 0);
@@ -1319,6 +1477,7 @@ function render() {
   const pulse = .25 + .2 * Math.sin(performance.now() * .006);
   if (G_.camX < WORLD_W - VIEW.w / 2 - 5) textOL(g, '▶', VIEW.w - 36, VIEW.h / 2, 64, WHITE, OL, 8), 0;
   if (G_.camX > VIEW.w / 2 + 5) textOL(g, '◀', 36, VIEW.h / 2, 64, WHITE, OL, 8);
+  drawBinGuide(g);
   g.globalAlpha = 1;
   if (G_.combo >= 3) {
     const sc = 1 + Math.min(G_.combo * .01, .3); g.save(); g.translate(VIEW.w - 40, 150); g.rotate(Math.sin(G_.t * 22) * .045); g.scale(sc, sc); textOL(g, `${G_.combo} HIT!`, 0, 0, 64, [1,.6,.2], OL, 13, 'right'); g.restore();
