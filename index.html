@@ -219,22 +219,26 @@ const STAGES = {
       {rect: [1440,180,410,280], color: [.5,.62,.85], kind: 'bed', style: 'tidy', hp: 110, debris: ['scrap','scrap','pillow','chunk','plank']}],
     deco: [{type: 'rug', rect: [620,450,640,400], color: [.7,.3,.32]}, {type: 'rug', rect: [1950,520,520,330], color: [.35,.5,.62]}],
     items: {book: 11, pencil: 9, mug: 6, paper: 13, eraser: 7, chair: 3, backpack: 3, globe: 2, plant: 2}},
-  girl: {name: '少女部屋', desc: 'ぬいぐるみ・ハート・星・まくら・プーフ。はね返すクッションがある。',
+  girl: {name: '少女部屋', desc: 'ぬいぐるみ・ハート・星・まくら・プーフ。L字の部屋で、はね返すクッションがある。',
     gimmick: 'pad', warn: 'はねるクッションがある！',
+    solids: [[30, 660, 1150, 370]],      // 左下は壁。部屋がL字になる
     floor: [.93,.8,.84], floor2: [.9,.75,.8], pattern: 'carpet', wall: [.99,.92,.93], border: [.32,.18,.28], style: 'girl',
     bin: [2680, 905], binColor: [1,.6,.78],
     furniture: [
       {rect: [1400,180,450,300], color: [.95,.65,.78], kind: 'bed', style: 'tidy', hp: 110, debris: ['scrap','scrap','pillow','chunk','heart']},
       {rect: [90,190,420,130], color: [.98,.93,.88], kind: 'vanity', hp: 70, debris: ['plank','chunk','shard','perfume','mirror']}],
-    deco: [{type: 'roundrug', rect: [600,430,660,430], color: [.95,.55,.72]}, {type: 'roundrug', rect: [1900,500,520,340], color: [.7,.62,.95]}],
+    deco: [{type: 'roundrug', rect: [580,340,560,290], color: [.95,.55,.72]}, {type: 'roundrug', rect: [1900,500,520,340], color: [.7,.62,.95]}],
     items: {bear: 8, heart: 10, star: 10, macaron: 12, perfume: 6, pillow: 4, pouf: 3, mirror: 3}},
-  junk: {name: 'ゴミ屋敷', desc: 'ペットボトル・空き缶・古いテレビ・タイヤ。ゴミどろぼうのネズミが出る。',
+  junk: {name: 'ゴミ屋敷', desc: 'ペットボトル・空き缶・古いテレビ・タイヤ。真ん中のゴミ山は壊すと近道。ゴミどろぼうのネズミも出る。',
     gimmick: 'mouse', warn: 'どろぼうネズミがいる！',
+    gate: [1485, 905],                   // ゴミ山の下のすき間（ネズミの通り道）
     floor: [.55,.52,.43], floor2: [.48,.47,.38], pattern: 'stains', wall: [.67,.68,.55], border: [.13,.14,.12], style: 'junk',
     bin: [2680, 905], binColor: [.45,.75,.55],
     furniture: [
       {rect: [90,190,400,120], color: [.42,.36,.3], kind: 'desk', hp: 80, debris: ['plank','chunk','pizza','can','bottle']},
-      {rect: [80,740,450,250], color: [.55,.5,.45], kind: 'bed', style: 'messy', hp: 100, debris: ['scrap','scrap','chunk','bigbag','sock']}],
+      {rect: [80,740,450,250], color: [.55,.5,.45], kind: 'bed', style: 'messy', hp: 100, debris: ['scrap','scrap','chunk','bigbag','sock']},
+      {rect: [1400,196,170,304], color: [.45,.42,.34], kind: 'heap', wall: true, hp: 45, debris: ['bag','can','cup','bottle','box']},
+      {rect: [1400,500,170,280], color: [.45,.42,.34], kind: 'heap', wall: true, hp: 45, debris: ['bag','can','cup','bottle','box']}],
     deco: [],
     items: {bottle: 13, can: 13, box: 7, cup: 9, banana: 6, bag: 10, sock: 6, tv: 2, tire: 2, pizza: 4, bigbag: 3}},
 };
@@ -611,6 +615,7 @@ function buildStageBG(st) {
   const rg = g.createRadialGradient(0, 0, 0, 0, 0, R.h / 2); rg.addColorStop(0, 'rgba(0,0,0,0)'); rg.addColorStop(.6, 'rgba(0,0,0,0)'); rg.addColorStop(1, 'rgba(0,0,0,.26)');
   g.fillStyle = rg; g.fillRect(-R.h * R.w / R.h / 2 - 2, -R.h / 2 - 2, R.w + 4, R.h + 4); g.restore();
   g.strokeStyle = 'rgba(0,0,0,.55)'; g.lineWidth = 5; g.strokeRect(R.x, R.y, R.w, R.h);
+  drawSolids(g, st);
   return cv;
 }
 
@@ -618,6 +623,7 @@ function buildStageBG(st) {
 const FM = 140;
 function drawFurniture(g, f, st) {
   const [rx, ry, rw, rh] = f.rect, col = f.color, junk = st.style === 'junk';
+  if (f.kind === 'heap') return drawHeap(g, f.rect);
   const top = {x: rx, y: ry - SIDE_H, w: rw, h: rh}, front = {x: rx, y: ry + rh - SIDE_H - 8, w: rw, h: SIDE_H + 8};
   softShadow(g, rx, ry, rw, rh, [26, 30], 16, .055);
   rrect(g, front.x, front.y, front.w, front.h, 10, dk(col, .3), dk(col, .55), 3);
@@ -677,6 +683,34 @@ function drawFurniture(g, f, st) {
       const dx = front.x + 20 + i * (front.w - 40) / 2; ln(g, dx, front.y + 6, dx, front.y + front.h - 4, dk(col, .55), 2);
       disc(g, dx + (front.w - 40) / 4, front.y + 16, 5, [.9,.75,.35]);
     }
+  }
+}
+/* 部屋をふさぐゴミ山（壊すと近道になる） */
+function drawHeap(g, [x, y, w, h]) {
+  const rng = seeded(x + y * 7), cols = [[.24,.27,.34],[.36,.42,.33],[.5,.46,.36],[.33,.3,.38],[.44,.36,.28]], y0 = y - SIDE_H;
+  softShadow(g, x + 6, y + 10, w - 12, h - 10, [24, 26], 40, .05);
+  const L = []; for (let yy = y0 + 34; yy < y + h - 24; yy += 34) for (let k = 0; k < 3; k++) L.push([x + 34 + k * (w - 68) / 2 + rnd2(rng, -10, 10), yy + rnd2(rng, -9, 9), rnd2(rng, 33, 43)]);
+  L.sort((a, b) => a[1] - b[1]);
+  L.forEach(([px, py, pr], i) => {
+    const c = cols[Math.floor(rng() * cols.length)], q = i % 7;
+    if (q === 3) { g.save(); g.translate(px, py); g.rotate(rnd2(rng, -.4, .4)); rrect(g, -34, -28, 68, 58, 5, [.74,.57,.36], OL, 4); rrect(g, -34, -28, 68, 12, 5, [.84,.68,.46], OL, 3); ln(g, 0, -14, 0, 26, [.92,.82,.6], 7, .8); g.restore(); }
+    else if (q === 5) { odisc(g, px, py, 34, [.27,.27,.31], 4); disc(g, px, py, 17, [.5,.5,.55]); arc(g, px, py, 26, 3.4, 5, WHITE, 4, .25); }
+    else { const pts = []; for (let j = 0; j < 12; j++) { const a = j / 12 * 6.2832; pts.push([px + Math.cos(a) * pr * rnd2(rng, .88, 1.05), py + Math.sin(a) * pr * rnd2(rng, .84, 1)]); } poly(g, pts, c, OL, 4); ell(g, px, py + pr * .5, pr * .7, pr * .28, [0,0,0], .16); ln(g, px - pr * .45, py - pr * .3, px, py - pr * .55, WHITE, 4, .28); odisc(g, px + 2, py - pr * .72, pr * .15, dk(c, .1), 3); }
+  });
+  for (let i = 0; i < 5; i++) { const px = x + rnd2(rng, 24, w - 24), py = rnd2(rng, y0 + 30, y + h - 30), c = [[.9,.35,.35],[.4,.7,.95],[1,.85,.3]][i % 3]; g.save(); g.translate(px, py); g.rotate(rng() * 6); rrect(g, -9, -15, 18, 30, 5, c, OL, 3); ln(g, -8, -7, 8, -7, WHITE, 3, .7); g.restore(); }
+}
+/* 部屋の形を変える壁（こわせない） */
+function drawSolids(g, st) {
+  const c = lt(st.wall, .15);
+  for (const [x, y, w, h] of st.solids || []) {
+    const r = x + w, b = y + h, open = {t: y > ROOM.y + 5, r: r < ROOM.r - 5};
+    if (open.r) { const q = g.createLinearGradient(r, 0, r + 70, 0); q.addColorStop(0, 'rgba(50,15,60,.34)'); q.addColorStop(1, 'rgba(50,15,60,0)'); g.fillStyle = q; g.fillRect(r, y + 16, 70, h - 16); }
+    g.fillStyle = rgba(st.border); g.fillRect(x - 4, y, w + 4, h + 6);
+    g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); for (let i = 0; i < 9; i++) for (let j = 0; j < 4; j++) disc(g, x + 60 + i * 140 + (j % 2) * 70, y + 80 + j * 90, 9, lt(st.border, .12)); g.restore();
+    // 壁の上のふち（少し明るい帯）で厚みを出す
+    g.fillStyle = rgba(dk(c, .08)); if (open.t) g.fillRect(x, y, w, 26); if (open.r) g.fillRect(r - 26, y, 26, h);
+    g.fillStyle = rgba(lt(c, .5)); if (open.t) g.fillRect(x, y, w, 5); if (open.r) g.fillRect(r - 5, y, 5, h);
+    g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 4; g.beginPath(); g.moveTo(x, y); g.lineTo(r, y); g.lineTo(r, b); g.moveTo(x, y + 27); g.lineTo(r - 27, y + 27); g.lineTo(r - 27, b); g.stroke();
   }
 }
 function buildFurnitureSprite(f, st) {
@@ -782,7 +816,7 @@ function floorExtras(g, st) {
     softShadow(g, 2780, 960, 52, 52, [6, 8], 26, .05); circ(g, 2806, 986, 26, [1,.82,.9], 3); circ(g, 2806, 986, 14, [1,.65,.78], 2);
     for (let i = 0; i < 9; i++) { const rg = seeded(i * 7 + 3); disc(g, rnd2(rg, 100, 2780), rnd2(rg, 200, 1000), rnd2(rg, 3, 6), [1,1,1], .15); }
   } else {
-    bagPile(g, 760, 1000, 11, .95); bagPile(g, 1380, 1005, 23, 1.1); bagPile(g, 1990, 1000, 37, .9); bagPile(g, 1240, 200, 5, .85); bagPile(g, 2790, 230, 41, 1);
+    bagPile(g, 760, 1000, 11, .95); bagPile(g, 1990, 1000, 37, .9); bagPile(g, 1240, 200, 5, .85); bagPile(g, 2790, 230, 41, 1);
     boxStack(g, 2780, 620, .9); boxStack(g, 640, 280, .8);
     // 割れた蛍光灯と水たまり
     g.save(); g.translate(1700, 380); g.scale(1, .5); disc(g, 0, 0, 90, [.35,.45,.5], .35); disc(g, 0, 0, 60, [.5,.62,.68], .25); g.restore();
@@ -1060,7 +1094,8 @@ function startGame() {
   document.body.classList.add('play'); canvas.classList.remove('menu');
 }
 function buildFurn() {
-  G.furn = G.st.furniture.map((f, i) => ({f, x: f.rect[0], y: f.rect[1], w: f.rect[2], h: f.rect[3], hp: f.hp, max: f.hp, sprite: spriteCache[G.stageId][i], alive: true, last: -10, jx: 0, jy: 0, flash: 0, respawnT: 0}));
+  G.furn = G.st.furniture.map((f, i) => ({f, x: f.rect[0], y: f.rect[1], w: f.rect[2], h: f.rect[3], top: f.rect[1] - SIDE_H, wall: !!f.wall, hp: f.hp, max: f.hp, sprite: spriteCache[G.stageId][i], alive: true, last: -10, jx: 0, jy: 0, flash: 0, respawnT: 0}));
+  G.blocks = [...G.furn, ...(G.st.solids || []).map(([x, y, w, h]) => ({x, y, w, h, top: y, wall: false, alive: true}))];
 }
 function makeLucky(it) { it.lucky = true; const k = LUCKY_SCALE; it.size = it.size.map(v => v * k); it.r *= k; it.cr *= k; it.poly = buildPoly(it.kind, it.r); }
 function freePosition(avoidView) {
@@ -1070,7 +1105,7 @@ function freePosition(avoidView) {
     else { x = rnd(ROOM.x + 60, ROOM.r - 60); y = rnd(ROOM.y + 60, ROOM.b - 60); }
     x = clamp(x, ROOM.x + 60, ROOM.r - 60);
     let ok = true;
-    for (const f of G.furn) if (f.alive && x > f.x - 34 && x < f.x + f.w + 34 && y > f.y - SIDE_H - 34 && y < f.y + f.h + 34) { ok = false; break; }
+    for (const f of G.blocks) if (f.alive && x > f.x - 34 && x < f.x + f.w + 34 && y > f.top - 34 && y < f.y + f.h + 34) { ok = false; break; }
     if (ok && Math.hypot(x - G.bin.x, y - G.bin.y) < 130 * BIN_S) ok = false;
     if (ok) for (const o of G.gims) if (o.type !== 'mouse' && Math.hypot(x - o.x, y - o.y) < o.r + 50) { ok = false; break; }
     if (ok && !avoidView && Math.hypot(x - G.ham.cx, y - G.ham.cy) < 170) ok = false;
@@ -1183,10 +1218,20 @@ function breakFurniture(f) {
     const v = rnd(350, 900); it.vx = dx * v; it.vy = dy * v; it.av = rnd(-8, 8); it.vz = rnd(350, 800); G.items.push(it);
   }
   starburst(cx, cy, 150); starburst(cx + rnd(-80, 80), cy + rnd(-40, 40), 100); burst(cx, cy, col, 40, 800);
-  Sfx.play('thump', 1, .55); Sfx.play('boing', .6, .8); floatText('ガッシャーン！', cx, cy - 60, [1,.92,.3], 88); addCombo(5);
+  Sfx.play('thump', 1, .55); Sfx.play('boing', .6, .8); floatText(f.wall && !G.furn.some(q => q.wall && q.alive) ? '近道ができた！' : 'ガッシャーン！', cx, cy - 60, [1,.92,.3], 88); addCombo(5);
 }
 
 /* ---------- 物理 ---------- */
+/* 半径rの物が家具や壁にめりこんでいたら [押し出す向きx, y, 長さ] を返す */
+function blockPush(f, x, y, r) {
+  if (!f.alive) return null;
+  const top = f.top, rt = f.x + f.w, bt = f.y + f.h, cx = clamp(x, f.x, rt), cy = clamp(y, top, bt), dx = x - cx, dy = y - cy, d = Math.hypot(dx, dy);
+  if (d >= r) return null;
+  if (d > .001) return [dx / d, dy / d, r - d];
+  // 中に入ってしまったとき：部屋の外や、となりのゴミ山へは押し出さない
+  const c = [[f.x > ROOM.x + 80 ? x - f.x : 1e9, -1, 0], [rt < ROOM.r - 80 ? rt - x : 1e9, 1, 0], [!f.wall && top > ROOM.y + 80 ? y - top : 1e9, 0, -1], [!f.wall && bt < ROOM.b - 80 ? bt - y : 1e9, 0, 1]].reduce((a, b) => b[0] < a[0] ? b : a);
+  return [c[1], c[2], c[0] + r];
+}
 function physics(dt) {
   const L = G.items;
   for (const it of L) {
@@ -1205,17 +1250,10 @@ function physics(dt) {
     if (it.x > ROOM.r - rr) { it.x = ROOM.r - rr; if (it.vx > 0) { hit = Math.max(hit, it.vx); it.vx = -it.vx * .35; } }
     if (it.y < ROOM.y + rr) { it.y = ROOM.y + rr; if (it.vy < 0) { hit = Math.max(hit, -it.vy); it.vy = -it.vy * .35; } }
     if (it.y > ROOM.b - rr) { it.y = ROOM.b - rr; if (it.vy > 0) { hit = Math.max(hit, it.vy); it.vy = -it.vy * .35; } }
-    for (const f of G.furn) {
-      if (!f.alive) continue;
-      const fy = f.y - SIDE_H;   // 見た目の奥のふちに合わせる
-      const cx = clamp(it.x, f.x, f.x + f.w), cy = clamp(it.y, fy, f.y + f.h), dx = it.x - cx, dy = it.y - cy, d2 = dx * dx + dy * dy;
-      if (d2 < rr * rr) {
-        let nx, ny, pen;
-        if (d2 > 1e-6) { const d = Math.sqrt(d2); nx = dx / d; ny = dy / d; pen = rr - d; }
-        else { const l = it.x - f.x, r = f.x + f.w - it.x, t = fy < ROOM.y + 80 ? 1e9 : it.y - fy, b = f.y + f.h - it.y, m = Math.min(l, r, t, b); nx = ny = 0; if (m === l) nx = -1; else if (m === r) nx = 1; else if (m === t) ny = -1; else ny = 1; pen = m + rr; }
-        it.x += nx * pen; it.y += ny * pen; const vn = it.vx * nx + it.vy * ny;
-        if (vn < 0) { it.vx -= 1.3 * vn * nx; it.vy -= 1.3 * vn * ny; hit = Math.max(hit, -vn); }
-      }
+    for (const f of G.blocks) {
+      const p = blockPush(f, it.x, it.y, rr); if (!p) continue;
+      const [nx, ny, pen] = p; it.x += nx * pen; it.y += ny * pen; const vn = it.vx * nx + it.vy * ny;
+      if (vn < 0) { it.vx -= 1.3 * vn * nx; it.vy -= 1.3 * vn * ny; hit = Math.max(hit, -vn); }
     }
     if (hit > 220) { it.vz = Math.max(it.vz, hit * .2); it.squash = Math.max(it.squash, clamp(hit / 3000, .1, .3)); onImpact(it, clamp(hit / 1400, 0, 1), 0); }
   }
@@ -1240,22 +1278,17 @@ function physics(dt) {
    robot：ゴミを左へ押し戻しながら走る。蹴ると吹っ飛んで目を回す
    pad  ：ゴミをはね返すクッション
    mouse：ゴミをかついで逃げる。蹴ると落とす */
-const PADS = [[1180, 800], [1980, 420], [2230, 830]];
+const PADS = [[1520, 800], [1980, 420], [2230, 830]];
 const ROBOT_SPEED = 170, MOUSE_SPEED = 215, ROBOT_STUN = 6, MOUSE_STUN = 5;
 function buildGims() {
   const mk = (type, x, y, r) => ({type, x, y, r, vx: 0, vy: 0, z: 0, vz: 0, a: Math.random() * 6.2832, spin: 0, stun: 0, think: 0, hitT: -9, squash: 0, item: null, wait: rnd(0, 2), walk: 0});
   const k = G.st.gimmick;
-  G.gims = k === 'robot' ? [mk('robot', 1900, 700, 58)] : k === 'pad' ? PADS.map(p => mk('pad', p[0], p[1], 66)) : k === 'mouse' ? [[2150, 300], [1500, 640], [2300, 720]].map(p => mk('mouse', p[0], p[1], 45)) : [];
+  G.gims = k === 'robot' ? [mk('robot', 1900, 700, 58)] : k === 'pad' ? PADS.map(p => mk('pad', p[0], p[1], 66)) : k === 'mouse' ? [[2150, 300], [1760, 640], [2300, 720]].map(p => mk('mouse', p[0], p[1], 45)) : [];
 }
 /* 壁・家具・ゴミ箱からはみ出さないようにする。ぶつかったら向きの法線を返す */
 function gimBlock(o) {
   let hit = null; const push = (nx, ny, d) => { o.x += nx * d; o.y += ny * d; hit = [nx, ny]; };
-  for (const f of G.furn) {
-    if (!f.alive) continue; const fy = f.y - SIDE_H, cx = clamp(o.x, f.x, f.x + f.w), cy = clamp(o.y, fy, f.y + f.h), dx = o.x - cx, dy = o.y - cy, d = Math.hypot(dx, dy);
-    if (d >= o.r) continue;
-    if (d > .001) push(dx / d, dy / d, o.r - d);
-    else { const l = o.x - f.x, rr = f.x + f.w - o.x, b = f.y + f.h - o.y, m = Math.min(l, rr, b); if (m === l) push(-1, 0, l + o.r); else if (m === rr) push(1, 0, rr + o.r); else push(0, 1, b + o.r); }
-  }
+  for (const f of G.blocks) { const p = blockPush(f, o.x, o.y, o.r); if (p) push(...p); }
   { const dx = o.x - G.bin.x, dy = o.y - G.bin.y, d = Math.hypot(dx, dy) || 1, R = 150 + o.r; if (d < R) push(dx / d, dy / d, R - d); }   // ゴミ箱の前はふさがない
   if (o.x < ROOM.x + o.r) push(1, 0, ROOM.x + o.r - o.x); if (o.x > ROOM.r - o.r) push(-1, 0, o.x - ROOM.r + o.r);
   if (o.y < ROOM.y + o.r) push(0, 1, ROOM.y + o.r - o.y); if (o.y > ROOM.b - o.r) push(0, -1, o.y - ROOM.b + o.r);
@@ -1319,6 +1352,10 @@ function updateGims(dt) {
         o.think -= dt; const t = o.goalIt;
         if (t) { tx = t.x; ty = t.y; if (Math.hypot(t.x - o.x, t.y - o.y) < o.r + t.cr * .5 && t.z < 20) { o.item = t; t.carry = o; o.goalIt = null; o.wait = 0; o.homeY = rnd(ROOM.y + 380, ROOM.b - 300); Sfx.play('soft', .4, 1.6); floatText('いただき！', o.x, o.y - 60, [1,.8,.4], 36); } }
       } else { if (o.think <= 0) { o.think = rnd(.6, 1.4); o.to = Math.random() * 6.2832; } o.think -= dt; tx = o.x + Math.cos(o.to || 0) * 100; ty = o.y + Math.sin(o.to || 0) * 100; }
+      if (tx !== null && G.st.gate && G.furn.some(f => f.wall && f.alive)) {   // ゴミ山がある間は、下のすき間を通る
+        const [gx, gy] = G.st.gate, near = Math.abs(o.x - gx) < 150;
+        if ((o.x - gx) * (tx - gx) < 0 || near && o.y < gy - 60) { if (near || Math.abs(o.y - gy) < 40 && Math.abs(o.x - gx) < 260) { tx = gx + sgn(tx - gx) * 260; ty = gy; } else { tx = gx + sgn(o.x - gx) * 200; ty = gy; } }
+      }
       if (tx !== null) {
         let da = Math.atan2(ty - o.y, tx - o.x) - o.a; da = Math.atan2(Math.sin(da), Math.cos(da)); o.a += clamp(da, -9 * dt, 9 * dt);
         const v = MOUSE_SPEED * (o.item ? .8 : 1); o.x += Math.cos(o.a) * v * dt; o.y += Math.sin(o.a) * v * dt; o.walk += dt * 22;
