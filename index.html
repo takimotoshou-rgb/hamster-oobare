@@ -15,35 +15,64 @@ html,body{margin:0;height:100%;background:#1a1424;overflow:hidden;overscroll-beh
 #game.menu{cursor:default}
 .outlined{color:#fff;paint-order:stroke fill;-webkit-text-stroke:.16em var(--ink);text-shadow:0 .06em 0 var(--ink)}
 /* ---- menu ---- */
-#menu{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:safe center;overflow-y:auto;overflow-x:hidden;gap:1.1vh;
-  background:linear-gradient(180deg,#ffb3d1 0%,#9f80f2 100%);overflow:hidden;padding:2vh 3vw;text-align:center}
+#menu{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:safe center;overflow-x:hidden;overflow-y:auto;gap:1.4vh;
+  background:radial-gradient(circle at 50% 12%,#ffe9a8 0%,#ffb3d1 34%,#a487f3 100%);padding:.8vh 2vw 3.6vh;text-align:center;touch-action:pan-y}
 #menu.on{display:flex}
-#menu .dots{position:absolute;inset:0;pointer-events:none}
-#menu .dots i{position:absolute;border-radius:50%;background:rgba(255,255,255,.22)}
-#menu h1{margin:0;font-size:min(9vw,8.5vh);line-height:1.05;color:var(--yellow);
-  paint-order:stroke fill;-webkit-text-stroke:.22em #c03466;animation:bob 1.9s ease-in-out infinite;position:relative}
+#menu>*{flex-shrink:0}
+#menu .rays{position:fixed;left:50%;top:12%;width:260vmax;height:260vmax;margin:-130vmax 0 0 -130vmax;pointer-events:none;
+  background:repeating-conic-gradient(rgba(255,255,255,.16) 0 9deg,transparent 9deg 18deg);animation:turn 90s linear infinite}
+@keyframes turn{to{transform:rotate(360deg)}}
+.hero{position:relative;display:flex;align-items:center;justify-content:center;gap:1vw}
+#menu h1{margin:0;font-size:min(8vw,9.4vh);line-height:1.1;color:var(--yellow);
+  paint-order:stroke fill;-webkit-text-stroke:.2em #c03466;filter:drop-shadow(0 .05em 0 #7d1f48);animation:bob 1.9s ease-in-out infinite}
 @keyframes bob{0%,100%{transform:scale(1,1) rotate(-.7deg)}50%{transform:scale(1.03,.97) rotate(.7deg)}}
-#menu .sub{font-size:min(3.2vw,3vh);margin:0}
-#menu h2{margin:1.2vh 0 0;font-size:min(3.6vw,3.6vh)}
-.row{display:flex;flex-wrap:wrap;gap:1.4vh 1.2vw;justify-content:center;position:relative}
-.opt{font:inherit;font-weight:700;font-size:min(3.4vw,3.4vh);min-width:min(26vw,20vh*1.5);padding:.55em 1em;border-radius:999px;
-  border:.18em solid #8c59c0;background:rgba(255,255,255,.9);color:#6a3590;cursor:pointer;transition:transform .08s}
-.opt:hover{transform:translateY(-2px) scale(1.03);background:#fff}
-.opt.sel{background:var(--yellow);border-color:var(--ink);color:#4d2b26}
-.opt.locked{background:rgba(255,255,255,.45);border-style:dashed;color:#6a3590}
-.opt .medal{font-size:.62em;margin-left:.5em;vertical-align:.12em}
-.opt:focus-visible,.go:focus-visible,.btn:focus-visible{outline:.2em solid #fff;outline-offset:.15em}
-.desc{min-height:1.5em;font-size:min(2.7vw,2.7vh);margin:0;max-width:92vw}
-.go{font:inherit;font-weight:800;font-size:min(5vw,5vh);padding:.4em 1.9em;border-radius:999px;border:.14em solid #ffe94a;
-  background:var(--pink);color:#fff;cursor:pointer;margin-top:1.2vh;paint-order:stroke fill;-webkit-text-stroke:.18em #993057;
-  box-shadow:0 .2em 0 #c9406f}
-.go:hover{filter:brightness(1.07);transform:translateY(-2px)}
-.go:active{transform:translateY(2px);box-shadow:0 .08em 0 #c9406f}
-.keys{font-size:min(2.2vw,2.2vh);opacity:.92;margin:0}
-#rowStage .opt{min-width:min(17vw,27vh);font-size:min(2.7vw,3.2vh);padding:.6em .8em}
-#menu .credit{position:absolute;right:1vw;bottom:.6vh;margin:0;font-size:max(9px,1.5vh);color:#fff;opacity:.85}
-.pv{position:absolute;top:2vh;width:min(22vw,24vh);height:min(22vw,24vh);pointer-events:none}
-.pv.l{left:2vw}.pv.r{right:2vw}
+#menu .sub{font-size:min(2.8vw,2.8vh);margin:.2vh 0 0}
+.pv{width:min(15vw,17vh);height:min(15vw,17vh);pointer-events:none}
+.row{display:flex;justify-content:center;position:relative}
+.panel{position:relative;margin-top:1.2vh;background:rgba(255,255,255,.62);border:.45vh solid #fff;border-radius:3vh;padding:2.4vh 1.6vh .8vh;box-shadow:0 .7vh 0 rgba(90,40,130,.22)}
+.panel h2{position:absolute;left:50%;top:0;transform:translate(-50%,-55%);margin:0;padding:.18em 1.1em;border-radius:999px;background:#8c59c0;color:#fff;font-size:max(11px,2.4vh);white-space:nowrap}
+.panel .row{gap:1.3vh}
+.opt{font:inherit;font-weight:800;color:#6a3590;cursor:pointer;transition:transform .1s;padding:0;background:#fff;border:.45vh solid #b79be0}
+.opt:hover{transform:translateY(-.4vh)}
+.opt.sel{background:var(--yellow);border-color:var(--ink);color:var(--ink)}
+.opt:focus-visible,.go:focus-visible,.btn:focus-visible{outline:.4vh solid #5b2bb0;outline-offset:.3vh}
+#rowMode{background:#fff;border:.45vh solid #8c59c0;border-radius:999px;padding:.4vh;gap:.4vh}
+#rowMode .opt{font-size:max(13px,2.9vh);padding:.3em 1.8em;border:0;border-radius:999px;background:transparent}
+#rowMode .opt.sel{background:#8c59c0;color:#fff}
+.card5{position:relative;width:min(17vw,26vh);border-radius:2vh;overflow:hidden}
+.card5 canvas{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;object-position:top;background:#cdbce9}
+.card5 .nm{display:block;font-size:max(11px,2.5vh);line-height:1.2;padding:.3em .2em .1em;white-space:nowrap}
+.card5 .rec{display:block;font-size:max(9px,1.8vh);line-height:1.2;padding:0 0 .4em;opacity:.8;font-variant-numeric:tabular-nums}
+.card5 .medal{position:absolute;right:.6vh;top:.6vh;font-size:max(9px,2.2vh)}
+.card5.locked{background:#e4daf3;border-style:dashed;color:#7a5a9c}
+.card5.locked canvas{filter:grayscale(.75) brightness(.72)}
+.card5 .lock{position:absolute;left:0;right:0;top:2.6vh;font-size:max(20px,6vh);line-height:1}
+.face{width:min(23vw,29vh);border-radius:2vh;display:flex;align-items:center;justify-content:flex-start;padding:.2vh .6vh}
+.face canvas{width:min(7vw,8.4vh);height:min(7vw,8.4vh);flex:none}
+.face .nm{flex:1;font-size:max(9.5px,min(1.5vw,2.2vh));white-space:nowrap}
+.desc{min-height:1.4em;font-size:max(11px,2.3vh);line-height:1.4;margin:.7vh 0 0;max-width:92vw;color:#59307d;font-weight:700}
+#dMode{margin:-.9vh 0 0}
+.go{font:inherit;font-weight:800;font-size:min(7vw,5.3vh);line-height:1.15;padding:.22em 2em;border-radius:999px;border:.14em solid #ffe94a;position:relative;
+  background:linear-gradient(#ff9ab5,#ff6a92);color:#fff;cursor:pointer;paint-order:stroke fill;-webkit-text-stroke:.18em #993057;
+  box-shadow:0 .2em 0 #c9406f;animation:beat 1.1s ease-in-out infinite}
+@keyframes beat{0%,100%{transform:scale(1)}50%{transform:scale(1.045)}}
+.go:hover{filter:brightness(1.07)}
+.go:active{animation:none;transform:translateY(.1em);box-shadow:0 .08em 0 #c9406f}
+#menu .credit{position:absolute;right:1vw;bottom:.7vh;margin:0;font-size:max(9px,1.5vh);color:#fff}
+#menu .keys{position:absolute;left:1vw;bottom:.7vh;margin:0;font-size:max(9px,1.7vh);color:#fff;font-weight:700}
+@media (max-height:480px) and (min-aspect-ratio:1/1){
+  .panel h2{font-size:10px}#menu .keys,#menu .credit{font-size:8px;max-width:30vw;text-align:left}#menu .credit{text-align:right}#menu{padding-bottom:1vh;gap:1vh}
+  .desc{font-size:10px;margin-top:.4vh}.sub{display:none}#menu h1{font-size:9vh}.card5 .nm,.card5 .rec{line-height:1.1}.face{width:min(24vw,34vh)}
+}
+@media (max-aspect-ratio:1/1){
+  #menu{gap:1.5vh;padding:1.5vh 3vw}
+  .pv{display:none}#menu h1{font-size:10.5vw}#menu .sub{font-size:3.6vw}
+  .panel{padding:2.4vh 2vw 1vh;border-radius:4vw}.panel h2{font-size:max(12px,3.4vw)}.panel .row{flex-wrap:wrap;gap:2vw}
+  #rowMode .opt{font-size:4.4vw}.desc{font-size:max(11px,3.1vw);margin-top:.6vh}#dMode{margin:-.4vh 0 .4vh}
+  .card5{width:27.5vw}.card5 .nm{font-size:3.6vw}.card5 .rec{font-size:2.7vw}.card5 .medal{font-size:3vw}.card5 .lock{top:3vw;font-size:8vw}
+  .face{width:42vw}.face canvas{width:12vw;height:12vw}.face .nm{font-size:3.3vw}.go{font-size:7vw}
+  #menu .keys,#menu .credit{position:static;font-size:max(9px,2.5vw)}
+}
 /* ---- HUD overlay buttons ---- */
 #dash{position:fixed;right:max(3vw,env(safe-area-inset-right));bottom:max(4vh,env(safe-area-inset-bottom));width:min(26vw,30vh);height:min(26vw,30vh);
   border-radius:50%;border:.5vmin solid #fff;background:rgba(255,126,160,.85);color:#fff;font:inherit;font-weight:800;font-size:min(5vw,5vh);
@@ -74,28 +103,24 @@ body.touch.play #dash{display:none}
 #result .btns{display:flex;gap:2vmin;justify-content:center;flex-wrap:wrap}
 .btn{font:inherit;font-weight:800;font-size:min(4vw,4vh);padding:.45em 1.2em;border-radius:999px;border:.14em solid var(--ink);cursor:pointer;background:var(--yellow);color:var(--ink)}
 .btn.alt{background:#fff}
-@media (prefers-reduced-motion:reduce){#menu h1{animation:none}.opt,.go{transition:none}}
+@media (prefers-reduced-motion:reduce){#menu h1,.go,#menu .rays{animation:none}.opt{transition:none}}
 </style>
 </head>
 <body>
 <div id="stage"><canvas id="game"></canvas></div>
 <div id="menu" class="on">
-  <div class="dots" id="dots"></div>
-  <canvas class="pv l" id="pvL" width="320" height="320"></canvas>
-  <canvas class="pv r" id="pvR" width="320" height="320"></canvas>
-  <h1>ハムスター大暴れ</h1>
-  <p class="sub outlined">押し続けて回れ！ 部屋のものを蹴散らせ！</p>
-  <h2 class="outlined">モード</h2>
+  <div class="rays"></div>
+  <div class="hero">
+    <canvas class="pv l" id="pvL" width="250" height="250"></canvas>
+    <div><h1>ハムスター大暴れ</h1><p class="sub outlined">押し続けて回れ！ 部屋のものを蹴散らせ！</p></div>
+    <canvas class="pv r" id="pvR" width="250" height="250"></canvas>
+  </div>
   <div class="row" id="rowMode"></div>
-  <p class="desc outlined" id="dMode"></p>
-  <h2 class="outlined">ステージ</h2>
-  <div class="row" id="rowStage"></div>
-  <p class="desc outlined" id="dStage"></p>
-  <h2 class="outlined">ハムスター</h2>
-  <div class="row" id="rowHam"></div>
-  <p class="desc outlined" id="dHam"></p>
+  <p class="desc" id="dMode"></p>
+  <div class="panel"><h2>ステージ</h2><div class="row" id="rowStage"></div><p class="desc" id="dStage"></p></div>
+  <div class="panel"><h2>ハムスター</h2><div class="row" id="rowHam"></div><p class="desc" id="dHam"></p></div>
   <button class="go" id="goBtn">スタート！</button>
-  <p class="keys outlined">左クリック長押し：回転　右クリック：逆回転　画面の端：スクロール　スマホは右下のダッシュボタン</p>
+  <p class="keys" id="keys"></p>
   <p class="credit">実況の声：HTS Voice "Mei" © Nagoya Institute of Technology（CC BY 3.0）を加工</p>
 </div>
 <button id="dash">ダッシュ</button>
@@ -1877,45 +1902,70 @@ function render() {
 
 /* ---------- メニュー ---------- */
 const $ = id => document.getElementById(id);
+/* ステージの小さな絵：実際の部屋を描いて縮める（1部屋ずつ順番に作る） */
+const THUMB_X = {study: 60, girl: 60, junk: 60, kitchen: 700, bath: 560}, thumbs = {};
+function drawThumb(id) {
+  const st = STAGES[id], W = 1700, k = 384 / W, cv = document.createElement('canvas'); cv.width = 384; cv.height = 240;
+  const g = cv.getContext('2d'); g.scale(k, k); g.translate(-THUMB_X[id], 0); g.drawImage(buildStageBG(st), 0, 0);
+  for (const f of st.furniture) drawFurniture(g, f, st);
+  const rng = seeded(31), kinds = Object.keys(st.items), put = [];
+  const wall = (x, y) => st.furniture.some(f => hitR(f.rect, x, y)) || (st.solids || []).some(q => hitR(q, x, y)), hitR = ([rx, ry, rw, rh], x, y) => x > rx - 60 && x < rx + rw + 60 && y > ry - 100 && y < ry + rh + 60;
+  for (let n = 0; n < 400 && put.length < 15; n++) {
+    const x = THUMB_X[id] + 90 + rng() * (W - 180), y = 240 + rng() * 720; if (wall(x, y) || put.some(p => Math.hypot(p[0] - x, p[1] - y) < 170)) continue; put.push([x, y]);
+    const it = new Item(kinds[put.length % kinds.length], x, y); g.save(); g.translate(x, y); g.rotate(rng() * .8 - .4); g.scale(1.75, 1.75); drawItemVis(g, it); g.restore();
+  }
+  return cv;
+}
+function loadThumbs() {
+  const id = STAGE_ORDER.find(q => !thumbs[q]); if (!id) return;
+  if (state === 'menu') { thumbs[id] = drawThumb(id); paintThumb(id); }
+  setTimeout(loadThumbs, state === 'menu' ? 30 : 1000);
+}
+function paintThumb(id) { const c = document.querySelector(`#rowStage [data-id=${id}] canvas`); if (c && thumbs[id]) c.getContext('2d').drawImage(thumbs[id], 0, 0); }
+function drawFace(cv, d) { const h = new Hamster(d), g = cv.getContext('2d'), k = 70 / (d.body_r * 1.15) * (.76 + d.body_r / 420); h.place(0, 0); g.translate(80, 130); g.scale(k, k); g.translate(-h.x, -h.sy); h.draw(g); }
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+const mkCanvas = (w, h) => { const c = el('canvas'); c.width = w; c.height = h; return c; };
 function buildMenu() {
-  const dots = $('dots'); const rg = seeded(7);
-  for (let i = 0; i < 26; i++) { const e = document.createElement('i'), s = 10 + rg() * 40; e.style.cssText = `width:${s}px;height:${s}px;left:${rg() * 100}%;top:${rg() * 100}%;opacity:${.4 + rg() * .6}`; dots.appendChild(e); }
-  const mk = (row, desc, data, key, descKey) => {
-    const el = $(row); el.innerHTML = '';
+  const mk = (row, data, key) => {
+    const box = $(row), focus = box.contains(document.activeElement) ? document.activeElement.dataset.id : null; box.innerHTML = '';
     for (const id of Object.keys(data)) {
-      const b = document.createElement('button'); b.className = 'opt' + (sel[key] === id ? ' sel' : ''); b.textContent = data[id].name; b.dataset.id = id;
-      if (key === 'stage') {
-        if (!isUnlocked(id)) {
-          b.classList.add('locked'); b.textContent = '🔒 ' + data[id].name; b.setAttribute('aria-disabled', 'true');
-          b.onclick = () => { Sfx.init(); Sfx.play('soft', .8); $('dStage').textContent = `クリアモードで「${STAGES[STAGE_ORDER[STAGE_ORDER.indexOf(id) - 1]].name}」をクリアすると遊べる`; };
-          el.appendChild(b); continue;
-        }
-        const t = stageBest('clear', id), md = t === null ? null : medalFor(id, t);
-        if (md) { const m = document.createElement('span'); m.className = 'medal'; m.textContent = md.name; m.style.background = md.col; b.appendChild(m); }
-      }
+      const b = el('button', 'opt' + (sel[key] === id ? ' sel' : '')); b.dataset.id = id; b.setAttribute('aria-pressed', sel[key] === id); box.appendChild(b);
       b.onclick = () => { sel[key] = id; store.set('hamster.sel', JSON.stringify(sel)); Sfx.init(); Sfx.play('ui', .6); refresh(); };
-      el.appendChild(b);
+      if (key === 'mode') b.textContent = data[id].name;
+      if (key === 'ham') { b.classList.add('face'); const c = mkCanvas(160, 160); drawFace(c, data[id]); b.append(c, el('span', 'nm', data[id].name)); }
+      if (key === 'stage') {
+        b.classList.add('card5'); b.append(mkCanvas(384, 240)); paintThumb(id);
+        const open = isUnlocked(id), rec = open ? stageBest(sel.mode, id) : null, t = stageBest('clear', id), md = t === null ? null : medalFor(id, t);
+        if (md && open) { const m = el('span', 'medal', md.name); m.style.background = md.col; b.append(m); }
+        b.append(el('span', 'nm', data[id].name), el('span', 'rec', !open ? 'まだ遊べない' : rec === null ? '記録なし' : 'ベスト ' + (sel.mode === 'clear' ? fmt(rec) : rec + '個')));
+        if (!open) {
+          b.classList.add('locked'); b.setAttribute('aria-disabled', 'true'); b.append(el('span', 'lock', '🔒'));
+          b.onclick = () => { Sfx.init(); Sfx.play('soft', .8); $('dStage').textContent = `クリアモードで「${STAGES[STAGE_ORDER[STAGE_ORDER.indexOf(id) - 1]].name}」をクリアすると遊べる`; };
+        }
+      }
+      if (focus === id) b.focus();
     }
   };
   function refresh() {
-    mk('rowMode', 'dMode', MODES, 'mode'); mk('rowStage', 'dStage', STAGES, 'stage'); mk('rowHam', 'dHam', HAMSTERS, 'ham');
+    mk('rowMode', MODES, 'mode'); mk('rowStage', STAGES, 'stage'); mk('rowHam', HAMSTERS, 'ham');
     $('dMode').textContent = MODES[sel.mode].desc;
-    const best = stageBest(sel.mode, sel.stage);
     $('dStage').textContent = sel.mode === 'clear'
-      ? '目標タイム　' + MEDALS.map((m, i) => `${m.name} ${fmt(TARGETS[sel.stage][i]).slice(0, -2)}`).join('・') + (best === null ? '' : `　ベスト ${fmt(best)}`)
-      : STAGES[sel.stage].desc + (best === null ? '' : `　ベスト ${best}個`); $('dHam').textContent = HAMSTERS[sel.ham].desc;
+      ? '目標タイム　' + MEDALS.map((m, i) => `${m.name} ${fmt(TARGETS[sel.stage][i]).slice(0, -2)}`).join('・')
+      : STAGES[sel.stage].desc; $('dHam').textContent = HAMSTERS[sel.ham].desc;
     for (const p of previews) p.setup(HAMSTERS[sel.ham]);
-    for (const p of previews) { p.fixedR = 78; p.omega = 0; }
+    for (const p of previews) { p.fixedR = 62; p.omega = 0; }
   }
   window.__refreshMenu = refresh; refresh();
+  $('keys').textContent = matchMedia('(pointer:coarse)').matches ? '画面に指をおくと回転　指をうごかすとついてくる' : '左クリック長押し：回転　右クリック：逆回転　画面の端：スクロール';
+  setTimeout(loadThumbs, 60);
 }
 const previews = [new Hamster(HAMSTERS[sel.ham]), new Hamster(HAMSTERS[sel.ham])];
-for (const p of previews) { p.cx = 160; p.cy = 190; p.fixedR = 78; p.max_omega = 9; p.place(160, 190); }
+for (const p of previews) { p.cx = 125; p.cy = 152; p.fixedR = 62; p.max_omega = 9; p.place(125, 152); }
 function menuFrame(dt) {
   [[$('pvL'), previews[0], 1], [$('pvR'), previews[1], -1]].forEach(([cv, h, dir]) => {
     const g = cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height);
-    h.step(dt, dir, 160, 190); h.update(dt); h.draw(g);
-    const lvl = h.spinLevel(); if (lvl > .3) arc(g, 160, 190, 78, h.angle - dir * 1.4, h.angle, [1,.85,.5], 14, .4);
+    h.step(dt, dir, 125, 152); h.update(dt); h.draw(g);
+    const lvl = h.spinLevel(); if (lvl > .3) arc(g, 125, 152, 62, h.angle - dir * 1.4, h.angle, [1,.85,.5], 14, .4);
   });
 }
 $('goBtn').onclick = () => { Sfx.init(); Sfx.play('ui'); startGame(); };
