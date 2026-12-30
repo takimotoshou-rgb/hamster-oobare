@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>ハムスター大暴れ（仮）</title>
+<title>ハムスター大暴れ</title>
 <style>
 :root{--ink:#4d2b26;--pink:#ff7ea0;--yellow:#ffdb3a;--violet:#9d7df0;--paper:#fff}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -15,7 +15,7 @@ html,body{margin:0;height:100%;background:#1a1424;overflow:hidden;overscroll-beh
 #game.menu{cursor:default}
 .outlined{color:#fff;paint-order:stroke fill;-webkit-text-stroke:.16em var(--ink);text-shadow:0 .06em 0 var(--ink)}
 /* ---- menu ---- */
-#menu{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:safe center;overflow-y:auto;gap:1.1vh;
+#menu{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:safe center;overflow-y:auto;overflow-x:hidden;gap:1.1vh;
   background:linear-gradient(180deg,#ffb3d1 0%,#9f80f2 100%);overflow:hidden;padding:2vh 3vw;text-align:center}
 #menu.on{display:flex}
 #menu .dots{position:absolute;inset:0;pointer-events:none}
@@ -40,6 +40,7 @@ html,body{margin:0;height:100%;background:#1a1424;overflow:hidden;overscroll-beh
 .go:hover{filter:brightness(1.07);transform:translateY(-2px)}
 .go:active{transform:translateY(2px);box-shadow:0 .08em 0 #c9406f}
 .keys{font-size:min(2.2vw,2.2vh);opacity:.92;margin:0}
+#rowStage .opt{min-width:min(17vw,27vh);font-size:min(2.7vw,3.2vh);padding:.6em .8em}
 #menu .credit{position:absolute;right:1vw;bottom:.6vh;margin:0;font-size:max(9px,1.5vh);color:#fff;opacity:.85}
 .pv{position:absolute;top:2vh;width:min(22vw,24vh);height:min(22vw,24vh);pointer-events:none}
 .pv.l{left:2vw}.pv.r{right:2vw}
@@ -82,7 +83,7 @@ body.touch.play #dash{display:none}
   <div class="dots" id="dots"></div>
   <canvas class="pv l" id="pvL" width="320" height="320"></canvas>
   <canvas class="pv r" id="pvR" width="320" height="320"></canvas>
-  <h1>ハムスター大暴れ（仮）</h1>
+  <h1>ハムスター大暴れ</h1>
   <p class="sub outlined">押し続けて回れ！ 部屋のものを蹴散らせ！</p>
   <h2 class="outlined">モード</h2>
   <div class="row" id="rowMode"></div>
@@ -111,7 +112,7 @@ body.touch.play #dash{display:none}
 <script>
 'use strict';
 /* ====================================================================
-   ハムスター大暴れ（仮） Web版  — Godot版の移植（画像ファイル不使用。音声は実況の声だけ埋め込み）
+   ハムスター大暴れ Web版  — Godot版の移植（画像ファイル不使用。音声は実況の声だけ埋め込み）
    ==================================================================== */
 const VIEW = {w: 1920, h: 1080};
 const WORLD_W = 2880;
@@ -201,6 +202,27 @@ const KINDS = {
   scrap:  {size: [60, 46], mass: 0.7, col: 'circle', sound: 'soft', colors: [[.8,.8,.85]]},
   shard:  {size: [38, 38], mass: 0.4, col: 'circle', sound: 'clink', colors: [[.82,.93,1]]},
 };
+Object.assign(KINDS, {
+  apple:  {size: [44, 44], mass: 0.7, col: 'circle', sound: 'thump', colors: [[.95,.28,.28],[.6,.85,.35]]},
+  tomato: {size: [42, 42], mass: 0.6, col: 'circle', sound: 'soft', colors: [[1,.38,.28]]},
+  carrot: {size: [70, 26], mass: 0.6, col: 'rect', sound: 'thump', colors: [[1,.58,.2]]},
+  egg:    {size: [56, 56], mass: 0.3, col: 'circle', sound: 'soft', colors: [[1,1,.98]]},
+  bread:  {size: [56, 52], mass: 0.5, col: 'rect', sound: 'soft', colors: [[.98,.85,.6]]},
+  onigiri:{size: [52, 52], mass: 0.6, col: 'circle', sound: 'soft', colors: [[1,1,1]]},
+  plate:  {size: [60, 60], mass: 0.9, col: 'circle', sound: 'clink', colors: [[.95,.97,1],[.75,.88,1],[1,.85,.85]]},
+  milk:   {size: [40, 58], mass: 0.9, col: 'rect', sound: 'thump', colors: [[.97,.98,1]]},
+  pan:    {size: [70, 70], mass: 2.4, col: 'circle', sound: 'clink', colors: [[.3,.32,.38]]},
+  pot:    {size: [78, 78], mass: 3.0, col: 'circle', sound: 'clink', colors: [[.9,.4,.35],[.45,.65,.9]]},
+  duck:   {size: [52, 52], mass: 0.4, col: 'circle', sound: 'boing', colors: [[1,.86,.25]]},
+  soap:   {size: [48, 34], mass: 0.5, col: 'rect', sound: 'soft', colors: [[1,.8,.88],[.78,.92,1],[.85,1,.85]]},
+  shampoo:{size: [36, 58], mass: 0.7, col: 'rect', sound: 'thump', colors: [[.6,.8,1],[1,.65,.8],[.6,.88,.7]]},
+  sponge: {size: [54, 36], mass: 0.2, col: 'rect', sound: 'soft', colors: [[1,.88,.35],[.6,.9,.75]]},
+  towel:  {size: [70, 40], mass: 0.7, col: 'rect', sound: 'soft', colors: [[1,1,1],[1,.8,.85],[.75,.88,1]]},
+  bucket: {size: [66, 66], mass: 1.2, col: 'circle', sound: 'thump', colors: [[.95,.8,.55],[1,.85,.4]]},
+  roll:   {size: [44, 44], mass: 0.3, col: 'circle', sound: 'soft', colors: [[1,1,1]]},
+  brush:  {size: [68, 16], mass: 0.3, col: 'rect', sound: 'clink', colors: [[.45,.75,1],[1,.6,.75]]},
+  basket: {size: [80, 80], mass: 2.2, col: 'circle', sound: 'thump', colors: [[.85,.68,.45]]},
+});
 const HAMSTERS = {
   golden:  {name: 'ゴールデン', desc: 'バランス型。いちばんふつうに強い。', body_r: 34, max_omega: 15, accel: 11, decay: 1.6, r_max: 185, power: 1.0, color: [1,.72,.36], belly: [1,.96,.86], stripe: false, brow: false},
   djungar: {name: 'ジャンガリアン', desc: '軽くて回転がはやい。背中の線がチャームポイント。', body_r: 28, max_omega: 20, accel: 15, decay: 1.8, r_max: 165, power: 0.9, color: [.7,.68,.74], belly: [.98,.98,1], stripe: true, brow: false},
@@ -208,7 +230,7 @@ const HAMSTERS = {
   kinkuma: {name: 'キンクマ', desc: '重量級。回り出しは遅いが破壊力は最大。', body_r: 46, max_omega: 10.5, accel: 6, decay: 1.0, r_max: 215, power: 1.7, color: [1,.88,.62], belly: [1,.98,.92], stripe: false, brow: false},
 };
 const HAM_ORDER = ['golden', 'djungar', 'robo', 'kinkuma'];
-const STAGE_ORDER = ['study', 'girl', 'junk'];
+const STAGE_ORDER = ['study', 'girl', 'junk', 'kitchen', 'bath'];
 const STAGES = {
   study: {name: '勉強部屋', desc: '本・えんぴつ・マグカップ・イス・リュック・地球儀。ロボット掃除機が走り回る。',
     gimmick: 'robot', warn: 'ロボット掃除機がいる！',
@@ -241,15 +263,37 @@ const STAGES = {
       {rect: [1400,500,170,280], color: [.45,.42,.34], kind: 'heap', wall: true, hp: 45, debris: ['bag','can','cup','bottle','box']}],
     deco: [],
     items: {bottle: 13, can: 13, box: 7, cup: 9, banana: 6, bag: 10, sock: 6, tv: 2, tire: 2, pizza: 4, bigbag: 3}},
+  kitchen: {name: '台所', desc: 'りんご・たまご・お皿・フライパン。S字に曲がる部屋。扇風機は蹴ると向きが変わる。',
+    gimmick: 'fan', warn: '扇風機の風に注意！',
+    solids: [[1210, 150, 170, 400], [1890, 640, 170, 390]],
+    floor: [.98,.93,.82], floor2: [.62,.82,.78], pattern: 'tile', wall: [1,.95,.8], border: [.2,.24,.26], style: 'kitchen',
+    bin: [2680, 905], binColor: [1,.62,.35],
+    furniture: [
+      {rect: [90,196,200,170], color: [.9,.94,.97], kind: 'fridge', hp: 90, debris: ['milk','egg','apple','tomato','chunk']},
+      {rect: [420,196,600,130], color: [.78,.55,.36], kind: 'counter', hp: 100, debris: ['plank','chunk','pan','plate','mug']},
+      {rect: [420,680,400,190], color: [.8,.58,.38], kind: 'table', hp: 75, debris: ['plank','plank','plate','bread','mug']}],
+    deco: [{type: 'rug', rect: [2180,430,420,250], color: [.95,.62,.4]}],
+    items: {apple: 8, tomato: 7, carrot: 7, egg: 8, bread: 6, onigiri: 6, plate: 8, milk: 5, pan: 2, pot: 2}},
+  bath: {name: 'お風呂場', desc: 'アヒル・せっけん・タオル・おけ。大きな浴槽のまわりを回る部屋。泡の床はよくすべる。',
+    gimmick: 'bubble', warn: 'シャボン玉がゴミをさらう！',
+    solids: [[960, 440, 780, 290, 'tub']],
+    wet: [[560, 640, 210, 120], [1330, 890, 300, 90], [2060, 420, 230, 130]],     // すべる泡の床 [中心x, y, 半径x, y]
+    floor: [.82,.93,.97], floor2: [.68,.86,.94], pattern: 'tile', wall: [.86,.96,1], border: [.14,.24,.34], style: 'bath',
+    bin: [2680, 905], binColor: [.4,.72,.98],
+    furniture: [
+      {rect: [90,196,210,180], color: [.93,.95,.98], kind: 'washer', hp: 90, debris: ['towel','sock','chunk','shampoo','scrap']},
+      {rect: [380,196,440,130], color: [.97,.98,1], kind: 'basin', hp: 80, debris: ['chunk','shard','brush','soap','towel']}],
+    deco: [{type: 'roundrug', rect: [2130,640,340,230], color: [.55,.85,.9]}],
+    items: {duck: 10, soap: 8, shampoo: 7, sponge: 7, towel: 7, bucket: 4, roll: 7, brush: 6, basket: 2}},
 };
 const MODES = {
   clear: {name: 'クリア', desc: '部屋のものを全部ゴミ箱へ。タイムで金メダルをねらえ！'},
-  endless: {name: '無限', desc: 'ゴミがどんどん増える2分間。何個ゴミ箱に入れられる？'},
+  endless: {name: '大暴れ', desc: 'ゴミがどんどん増える2分間。何個ゴミ箱に入れられる？'},
 };
 
 /* 目標タイム（秒）。ラッキーゴールの短縮をふくめたタイムで判定 */
 const MEDALS = [{id: 'gold', name: '金', col: '#ffd23a'}, {id: 'silver', name: '銀', col: '#d5dbe6'}, {id: 'bronze', name: '銅', col: '#e59a5c'}];
-const TARGETS = {study: [180, 270, 390], girl: [180, 270, 390], junk: [210, 300, 450]};
+const TARGETS = {study: [120, 180, 270], girl: [120, 180, 270], junk: [150, 210, 300], kitchen: [210, 300, 420], bath: [120, 180, 270]};
 
 /* ---------- 記録の保存（localStorageが使えない環境では、開いている間だけ覚える） ---------- */
 const store = (() => {
@@ -379,6 +423,8 @@ const Music = (() => {
     study: {bpm: 156, key: 0, lead: 'square', vol: 1},
     girl:  {bpm: 148, key: 5, lead: 'triangle', vol: 1, bell: true},
     junk:  {bpm: 150, key: -3, lead: 'sawtooth', vol: 1, minor: true},
+    kitchen: {bpm: 164, key: 2, lead: 'square', vol: 1, bell: true},
+    bath:  {bpm: 138, key: -5, lead: 'triangle', vol: 1, bell: true},
   };
   // ホーム画面：オルゴール風の子守唄 [低音, 和音, メロディ8分音符×8]
   const CALM = [
@@ -511,6 +557,19 @@ function wallDecor(g, st) {
     const bcs = [[.72,.5,.33],[1,.75,.82],[.98,.9,.75]];
     for (let i = 0; i < 3; i++) { const bx = 1490 + i * 100; circ(g, bx, 78, 24, bcs[i], 2); circ(g, bx - 17, 60, 9, [.8,.6,.45], 2); circ(g, bx + 17, 60, 9, [.8,.6,.45], 2); disc(g, bx - 8, 76, 3, [.2,.1,.1]); disc(g, bx + 8, 76, 3, [.2,.1,.1]); }
     for (let i = 0; i < 62; i++) { const lx = 1000 + i * 30; if (lx > 2820) break; const ly = 18 + Math.sin(i * .9) * 6; disc(g, lx, ly, 5, [1,.95,.6], .9); disc(g, lx, ly, 10, [1,.95,.6], .18); }
+  } else if (style === 'kitchen') {
+    drawWindow(g, WIN.x, WIN.y, WIN.w, WIN.h, [.62,.82,.96], [.98,.97,.94]); drawWindow(g, win2x, WIN.y, WIN.w, WIN.h, [.62,.82,.96], [.98,.97,.94]);
+    for (let y = 92; y < 136; y += 22) for (let x = R.x; x < R.r; x += 44) rrect(g, x + 1, y, 42, 20, 3, [1,1,1], [.8,.85,.85], 1.5, .7);
+    ln(g, 430, 34, 760, 34, [.55,.55,.6], 6); [[460,[.35,.35,.4]],[540,[.85,.35,.3]],[620,[.35,.35,.4]],[700,[.4,.6,.85]]].forEach(([x, c], i) => { ln(g, x, 34, x, 58, [.4,.4,.45], 5); circ(g, x, 78, i % 2 ? 17 : 22, c, 3); });
+    box(g, 1430, 24, 330, 78, [.8,.58,.38], 5, 3); for (let i = 0; i < 6; i++) circ(g, 1468 + i * 50, 64, 19, [[1,1,1],[.75,.88,1],[1,.85,.8]][i % 3], 2);
+    box(g, 2070, 20, 120, 96, [.98,.96,.9], 4, 3); ln(g, 2086, 44, 2172, 44, [.85,.4,.35], 5); for (let i = 0; i < 4; i++) ln(g, 2086, 60 + i * 12, 2160 - i * 9, 60 + i * 12, [.5,.5,.55], 2.5);
+    circ(g, 2690, 68, 32, [.98,.97,.94], 4); ln(g, 2690, 68, 2690, 46, [.2,.15,.15], 3.5); ln(g, 2690, 68, 2708, 74, [.2,.15,.15], 3);
+  } else if (style === 'bath') {
+    for (let y = 0; y < 136; y += 34) for (let x = R.x, k = 0; x < R.r; x += 48, k++) rrect(g, x + 1, y + 1, 46, 32, 3, (k * 7 + y / 34 * 3) % 11 === 0 ? [.55,.82,.95] : [.93,.98,1], [.7,.84,.92], 1.5, .8);
+    for (const wx of [WIN.x, win2x]) { drawWindow(g, wx, WIN.y, WIN.w, WIN.h, [.8,.93,.98], [1,1,1]); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(wx, WIN.y, WIN.w, WIN.h); }
+    ln(g, 1500, 60, 1720, 60, [.7,.74,.8], 6); box(g, 1530, 56, 130, 64, [1,.75,.82], 6, 3); ln(g, 1530, 104, 1660, 104, WHITE, 5, .8);
+    ln(g, 2080, 20, 2080, 118, [.72,.76,.82], 6); circ(g, 2080, 30, 20, [.85,.88,.92], 3); for (let i = 0; i < 5; i++) ln(g, 2068 + i * 6, 56, 2062 + i * 9, 84, [.6,.82,.98], 2.5, .8);
+    box(g, 2640, 30, 150, 78, [.7,.52,.36], 5, 3); textOL(g, 'ゆ', 2715, 70, 56, [1,.95,.85], [.35,.2,.15], 7);
   } else {
     drawWindow(g, WIN.x, WIN.y, WIN.w, WIN.h, [.55,.6,.55], [.75,.72,.62]);
     ln(g, 840, 30, 900, 80, WHITE, 2, .8); ln(g, 900, 80, 870, 118, WHITE, 2, .8); ln(g, 900, 80, 960, 98, WHITE, 2, .8);
@@ -552,6 +611,11 @@ function floorPattern(g, st) {
   } else if (st.pattern === 'carpet') {
     for (let i = 0; i < 1400; i++) { const lite = rng() < .5; disc(g, rnd2(rng, R.x, R.r), rnd2(rng, R.y, R.b), rnd2(rng, 2, 4.5), lite ? WHITE : [f2[0]*.8, f2[1]*.7, f2[2]*.75], lite ? .10 : .14); }
     for (let i = 0; i < 27; i++) disc(g, rnd2(rng, R.x, R.r), rnd2(rng, R.y, R.b), rnd2(rng, 80, 200), f2, .10);
+  } else if (st.pattern === 'tile') {
+    const ts = st.style === 'bath' ? 62 : 88;
+    for (let y = R.y, iy = 0; y < R.b; y += ts, iy++) for (let x = R.x, ix = 0; x < R.r; x += ts, ix++) { const w = Math.min(ts, R.r - x), h = Math.min(ts, R.b - y), c = dk((ix + iy) % 2 ? f2 : f1, rnd2(rng, 0, .045)); g.fillStyle = rgba(c); g.fillRect(x, y, w, h); g.fillStyle = 'rgba(255,255,255,.22)'; g.fillRect(x + 5, y + 4, Math.max(0, w - 12), 4); }
+    for (let x = R.x; x < R.r; x += ts) ln(g, x, R.y, x, R.b, dk(f2, .3), 2.5, .45);
+    for (let y = R.y; y < R.b; y += ts) ln(g, R.x, y, R.r, y, dk(f2, .3), 2.5, .45);
   } else {
     const ts = 96;
     for (let y = R.y, iy = 0; y < R.b; y += ts, iy++) for (let x = R.x, ix = 0; x < R.r; x += ts, ix++) if ((ix + iy) % 2 === 1) { g.fillStyle = rgba(f2, .7); g.fillRect(x, y, Math.min(ts, R.r - x), Math.min(ts, R.b - y)); }
@@ -630,7 +694,28 @@ function drawFurniture(g, f, st) {
   { const q = g.createLinearGradient(0, front.y, 0, front.y + front.h); q.addColorStop(0, 'rgba(0,0,0,0)'); q.addColorStop(1, 'rgba(0,0,0,.38)'); g.fillStyle = q; g.beginPath(); g.roundRect(front.x, front.y, front.w, front.h, 10); g.fill(); }
   rrect(g, top.x, top.y, top.w, top.h, 10, col, dk(col, .5), 3);
   rrect(g, top.x + 10, top.y + 7, top.w - 20, 7, 6, WHITE, null, 0, .14);
-  if (f.kind === 'desk') {
+  if (f.kind === 'fridge') {
+    const m = [[.95,.4,.4],[1,.82,.3],[.4,.75,.95]]; ln(g, front.x + front.w / 2, front.y + 4, front.x + front.w / 2, front.y + front.h - 4, dk(col, .5), 3); for (const k of [-1, 1]) rrect(g, front.x + front.w / 2 + k * 14 - 4, front.y + 12, 8, 30, 4, [.6,.65,.72], dk(col, .6), 2);
+    box(g, top.x + 26, top.y + 26, 90, 70, [.88,.7,.45], 8, 3); circ(g, top.x + 52, top.y + 58, 16, [.95,.35,.3], 2); circ(g, top.x + 84, top.y + 52, 16, [1,.8,.3], 2); m.forEach((c, i) => circ(g, top.x + 150, top.y + 34 + i * 34, 10, c, 2));
+  } else if (f.kind === 'counter') {
+    rrect(g, top.x + 10, top.y + 10, top.w - 20, top.h - 20, 8, [.86,.88,.91], [.55,.58,.64], 2.5);
+    box(g, top.x + 50, top.y + 24, 170, 82, [.68,.73,.79], 12, 3); ell(g, top.x + 135, top.y + 70, 60, 24, [.55,.8,.95], .7); ln(g, top.x + 135, top.y + 20, top.x + 135, top.y + 48, [.95,.96,.98], 9);
+    box(g, top.x + 260, top.y + 30, 110, 66, [.93,.76,.5], 6, 3); poly(g, [[top.x + 276, top.y + 74], [top.x + 340, top.y + 48], [top.x + 346, top.y + 60], [top.x + 290, top.y + 82]], [.88,.9,.95], OL, 2);
+    for (const x of [430, 530]) { circ(g, top.x + x, top.y + 64, 36, [.28,.3,.35], 3); arc(g, top.x + x, top.y + 64, 22, 0, 6.2832, [1,.5,.2], 5); }
+    circ(g, top.x + 430, top.y + 60, 29, [.35,.37,.43], 3); circ(g, top.x + 430, top.y + 60, 13, [1,.85,.3], 2);
+    for (let i = 0; i < 4; i++) { const dx = front.x + 12 + i * (front.w - 24) / 4, w = (front.w - 24) / 4; rrect(g, dx + 4, front.y + 8, w - 8, front.h - 16, 5, lt(col, .1), dk(col, .5), 2); disc(g, dx + w - 18, front.y + 24, 4, [.95,.9,.7]); }
+  } else if (f.kind === 'table') {
+    rrect(g, top.x + 34, top.y + 16, top.w - 68, top.h - 32, 6, [1,.97,.92], [.85,.8,.72], 2); for (let i = 0; i < 9; i++) ln(g, top.x + 52 + i * 37, top.y + 18, top.x + 52 + i * 37, top.y + top.h - 18, [.95,.5,.45], 8, .3); for (let i = 0; i < 4; i++) ln(g, top.x + 36, top.y + 40 + i * 37, top.x + top.w - 36, top.y + 40 + i * 37, [.95,.5,.45], 8, .3);
+    for (const [x, y, c] of [[110, 70, [1,.8,.35]], [290, 110, [.95,.45,.35]]]) { circ(g, top.x + x, top.y + y, 32, WHITE, 3); circ(g, top.x + x, top.y + y, 17, c, 2); } circ(g, top.x + 200, top.y + 60, 15, [.5,.75,.95], 3);
+  } else if (f.kind === 'washer') {
+    const cx = top.x + top.w / 2, cy = top.y + top.h * .55; circ(g, cx, cy, 58, [.8,.84,.9], 3); circ(g, cx, cy, 44, [.45,.68,.88], 3); for (let i = 0; i < 5; i++) disc(g, cx + Math.cos(i * 1.3) * 22, cy + Math.sin(i * 1.3) * 20, 9, WHITE, .7); arc(g, cx, cy, 32, 3.5, 4.7, WHITE, 6, .7);
+    for (let i = 0; i < 3; i++) circ(g, top.x + 30 + i * 26, top.y + 20, 7, [[.4,.8,.5],[1,.75,.3],[.5,.7,1]][i], 2); rrect(g, front.x + 26, front.y + 18, front.w - 52, 12, 6, dk(col, .18), null);
+  } else if (f.kind === 'basin') {
+    box(g, top.x + 130, top.y - 34, 180, 44, [.72,.9,1], 8, 4); ln(g, top.x + 150, top.y - 4, top.x + 180, top.y - 26, WHITE, 5, .8);
+    ell(g, top.x + 220, top.y + 70, 92, 42, [.6,.68,.76]); ell(g, top.x + 220, top.y + 70, 88, 38, [.88,.94,.98]); ell(g, top.x + 220, top.y + 74, 62, 23, [.6,.84,.97], .8); ln(g, top.x + 220, top.y + 22, top.x + 220, top.y + 50, [.72,.76,.82], 10);
+    for (const [x, c] of [[40, [1,.65,.75]], [74, [.6,.85,.7]]]) box(g, top.x + x, top.y + 40, 24, 48, c, 6, 2); circ(g, top.x + 370, top.y + 64, 20, [1,.85,.5], 3); ln(g, top.x + 364, top.y + 60, top.x + 350, top.y + 26, [.45,.75,1], 5); ln(g, top.x + 376, top.y + 60, top.x + 388, top.y + 26, [1,.5,.65], 5);
+    for (let i = 0; i < 3; i++) { const w = (front.w - 24) / 3, dx = front.x + 12 + i * w; rrect(g, dx + 4, front.y + 8, w - 8, front.h - 16, 5, lt(col, .1), dk(col, .4), 2); disc(g, dx + w / 2, front.y + 24, 4, [.6,.7,.8]); }
+  } else if (f.kind === 'desk') {
     for (let i = 0; i < 7; i++) { const gy = top.y + 10 + i * (top.h - 20) / 6; ln(g, top.x + 14, gy, top.x + top.w - 14, gy + (i % 3) - 1, dk(col, .3), 1.5, .35); }
     if (junk) {
       box(g, top.x + 30, top.y + 22, 80, 70, [.9,.85,.65], 4, 2); circ(g, top.x + 170, top.y + 60, 22, [.95,.95,.9], 2); circ(g, top.x + 250, top.y + 40, 14, [.75,.3,.3], 2);
@@ -702,16 +787,31 @@ function drawHeap(g, [x, y, w, h]) {
 /* 部屋の形を変える壁（こわせない） */
 function drawSolids(g, st) {
   const c = lt(st.wall, .15);
-  for (const [x, y, w, h] of st.solids || []) {
-    const r = x + w, b = y + h, open = {t: y > ROOM.y + 5, r: r < ROOM.r - 5};
-    if (open.r) { const q = g.createLinearGradient(r, 0, r + 70, 0); q.addColorStop(0, 'rgba(50,15,60,.34)'); q.addColorStop(1, 'rgba(50,15,60,0)'); g.fillStyle = q; g.fillRect(r, y + 16, 70, h - 16); }
-    g.fillStyle = rgba(st.border); g.fillRect(x - 4, y, w + 4, h + 6);
-    g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); for (let i = 0; i < 9; i++) for (let j = 0; j < 4; j++) disc(g, x + 60 + i * 140 + (j % 2) * 70, y + 80 + j * 90, 9, lt(st.border, .12)); g.restore();
+  for (const [x, y0, w, h0, kind] of st.solids || []) {
+    if (kind === 'tub') { drawTub(g, x, y0, w, h0); continue; }
+    const hang = y0 <= ROOM.y + 5, y = hang ? 0 : y0, b = y0 + h0, h = b - y, r = x + w, FH = 62, open = {t: !hang, b: b < ROOM.b - 5, l: x > ROOM.x + 5, r: r < ROOM.r - 5};
+    const ye = open.b ? b - FH : b + 6;   // 手前が開いている壁は、正面の面が見える
+    if (open.r) { const q = g.createLinearGradient(r, 0, r + 70, 0); q.addColorStop(0, 'rgba(50,15,60,.34)'); q.addColorStop(1, 'rgba(50,15,60,0)'); g.fillStyle = q; g.fillRect(r, Math.max(y + 16, ROOM.y), 70, b - Math.max(y + 16, ROOM.y)); }
+    if (open.b) { const q = g.createLinearGradient(0, b, 0, b + 60); q.addColorStop(0, 'rgba(50,15,60,.36)'); q.addColorStop(1, 'rgba(50,15,60,0)'); g.fillStyle = q; g.fillRect(x, b, w, 60); }
+    g.fillStyle = rgba(st.border); g.fillRect(open.l ? x : x - 4, y, open.l ? w : w + 4, ye - y);
+    g.save(); g.beginPath(); g.rect(x, y, w, ye - y); g.clip(); for (let i = 0; i < 9; i++) for (let j = 0; j < 6; j++) disc(g, x + 60 + i * 140 + (j % 2) * 70, y + 80 + j * 90, 9, lt(st.border, .12)); g.restore();
+    if (open.b) { g.fillStyle = rgba(st.wall); g.fillRect(x, ye, w, FH); const q = g.createLinearGradient(0, ye, 0, b); q.addColorStop(0, 'rgba(40,20,50,.05)'); q.addColorStop(1, 'rgba(40,20,50,.28)'); g.fillStyle = q; g.fillRect(x, ye, w, FH); g.fillStyle = rgba(dk(st.wall, .22)); g.fillRect(x, b - 14, w, 14); }
     // 壁の上のふち（少し明るい帯）で厚みを出す
-    g.fillStyle = rgba(dk(c, .08)); if (open.t) g.fillRect(x, y, w, 26); if (open.r) g.fillRect(r - 26, y, 26, h);
-    g.fillStyle = rgba(lt(c, .5)); if (open.t) g.fillRect(x, y, w, 5); if (open.r) g.fillRect(r - 5, y, 5, h);
-    g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 4; g.beginPath(); g.moveTo(x, y); g.lineTo(r, y); g.lineTo(r, b); g.moveTo(x, y + 27); g.lineTo(r - 27, y + 27); g.lineTo(r - 27, b); g.stroke();
+    g.fillStyle = rgba(dk(c, .08)); if (open.t) g.fillRect(x, y, w, 26); if (open.r) g.fillRect(r - 26, y, 26, ye - y); if (open.l) g.fillRect(x, y, 26, ye - y); if (open.b) g.fillRect(x, ye - 22, w, 22);
+    g.fillStyle = rgba(lt(c, .5)); if (open.t) g.fillRect(x, y, w, 5); if (open.r) g.fillRect(r - 5, y, 5, ye - y); if (open.l) g.fillRect(x, y, 5, ye - y); if (open.b) g.fillRect(x, ye - 4, w, 4);
+    g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 4; g.beginPath(); if (open.t) { g.moveTo(x, y); g.lineTo(r, y); } if (open.r) { g.moveTo(r, y); g.lineTo(r, b); } if (open.l) { g.moveTo(x, y); g.lineTo(x, b); } if (open.b) { g.moveTo(x, b); g.lineTo(r, b); g.moveTo(x, ye); g.lineTo(r, ye); } g.stroke();
   }
+}
+/* お風呂場のまんなかの大きな浴槽（こわせない） */
+function drawTub(g, x, y, w, h) {
+  const FH = 56, c = [.97,.98,1], rng = seeded(8); softShadow(g, x, y, w, h, [26, 30], 50, .055);
+  rrect(g, x, y + 30, w, h - 30, 50, [.7,.78,.86], [.3,.4,.5], 4); rrect(g, x, y, w, h - FH, 50, c, [.35,.45,.55], 4); rrect(g, x + 26, y + 24, w - 52, h - FH - 48, 34, [.4,.72,.92], [.4,.55,.68], 4);
+  g.save(); g.beginPath(); g.roundRect(x + 28, y + 26, w - 56, h - FH - 52, 32); g.clip(); g.fillStyle = 'rgba(30,80,130,.25)'; g.fillRect(x, y + 24, w, 20);
+  for (let i = 0; i < 16; i++) { const wx = x + rnd2(rng, 50, w - 90), wy = y + rnd2(rng, 60, h - FH - 40); ln(g, wx, wy, wx + rnd2(rng, 20, 60), wy, WHITE, 4, .4); }
+  for (let i = 0; i < 40; i++) { const k = i < 24, bx = k ? x + 60 + rnd2(rng, 0, 190) : x + w - 60 - rnd2(rng, 0, 130), by = y + h - FH - 34 - rnd2(rng, 0, 60), br = rnd2(rng, 10, 24); disc(g, bx, by, br + 1.5, [.6,.8,.92], .7); disc(g, bx, by, br, WHITE, .9); } g.restore();
+  for (const [dx, dy] of [[w * .47, 96], [w * .66, 120]]) { const X = x + dx, Y = y + dy; ell(g, X, Y + 18, 34, 10, [.2,.45,.65], .4); odisc(g, X, Y, 24, [1,.86,.25], 3); odisc(g, X + 14, Y - 24, 16, [1,.86,.25], 3); poly(g, [[X + 27, Y - 28], [X + 44, Y - 21], [X + 27, Y - 16]], [1,.55,.2], OL, 2.5); disc(g, X + 17, Y - 27, 3, OL); }
+  ln(g, x + w / 2 - 20, y - 4, x + w / 2 - 20, y + 40, [.6,.65,.72], 16); ln(g, x + w / 2 - 20, y - 4, x + w / 2 - 20, y + 38, [.88,.91,.95], 9); for (const k of [-60, 20]) circ(g, x + w / 2 + k, y + 8, 12, k < 0 ? [1,.45,.45] : [.45,.65,1], 3);
+  for (const k of [.08, .92]) ell(g, x + w * k, y + h - 4, 24, 10, [.6,.66,.74]);
 }
 function buildFurnitureSprite(f, st) {
   const [rx, ry, rw, rh] = f.rect, cv = document.createElement('canvas');
@@ -789,6 +889,8 @@ function wallExtras(g, st) {
     // 全身鏡
     box(g, 2620, 16, 76, 134, [.96,.88,.7], 8, 3); rrect(g, 2630, 26, 56, 114, 5, [.82,.93,1], null); ln(g, 2640, 36, 2660, 70, WHITE, 6, .55); ln(g, 2640, 80, 2650, 100, WHITE, 3, .45);
     box(g, 2730, 30, 76, 56, [1,.95,.9], 3, 2); g.fillStyle = rgba([.9,.8,1]); g.fillRect(2739, 39, 58, 38); disc(g, 2768, 58, 11, [1,.85,.9]);
+  } else if (st.style === 'kitchen' || st.style === 'bath') {
+    drawDoor(g, 1840, 14, 130, st.style === 'kitchen' ? [.95,.78,.55] : [.75,.88,.95], {}); outletAt(g, 1180, 126, [1,1,.98]); switchAt(g, 1800, 96, [1,1,.98]);
   } else {
     drawDoor(g, 1790, 10, 130, [.5,.45,.36], {});
     ln(g, 1790, 14, 1920, 80, [0,0,0], 5, .35); ln(g, 1850, 60, 1920, 140, [0,0,0], 3, .3);
@@ -815,6 +917,15 @@ function floorExtras(g, st) {
     slippers(g, 2060, 215, -.3, [1,.7,.82]);
     softShadow(g, 2780, 960, 52, 52, [6, 8], 26, .05); circ(g, 2806, 986, 26, [1,.82,.9], 3); circ(g, 2806, 986, 14, [1,.65,.78], 2);
     for (let i = 0; i < 9; i++) { const rg = seeded(i * 7 + 3); disc(g, rnd2(rg, 100, 2780), rnd2(rg, 200, 1000), rnd2(rg, 3, 6), [1,1,1], .15); }
+  } else if (st.style === 'kitchen') {
+    slippers(g, 1600, 230, .3, [1,.7,.5]); boxStack(g, 2770, 250, .8);
+    for (const [x, y, c] of [[900, 470, [1,.85,.4]], [1560, 860, [.95,.5,.35]], [2300, 880, [1,.85,.4]]]) { ell(g, x, y, 46, 22, c, .35); ell(g, x + 40, y + 16, 16, 8, c, .35); }
+  } else if (st.style === 'bath') {
+    for (const [x, y, rx, ry] of st.wet) {
+      const rg = seeded(x + y); ell(g, x, y, rx, ry, [.45,.75,.95], .4); ell(g, x - rx * .1, y - ry * .12, rx * .82, ry * .74, [.75,.92,1], .5);
+      for (let i = 0; i < 46; i++) { const a = rnd2(rg, 0, 6.28), d = Math.sqrt(rnd2(rg, .35, 1)), br = rnd2(rg, 6, 17), bx = x + Math.cos(a) * rx * d, by = y + Math.sin(a) * ry * d; disc(g, bx, by, br + 1.5, [.55,.78,.92], .5); disc(g, bx, by, br, WHITE, .72); disc(g, bx - br * .3, by - br * .3, br * .25, WHITE); }
+    }
+    slippers(g, 1900, 225, -.2, [.5,.8,.95]);
   } else {
     bagPile(g, 760, 1000, 11, .95); bagPile(g, 1990, 1000, 37, .9); bagPile(g, 1240, 200, 5, .85); bagPile(g, 2790, 230, 41, 1);
     boxStack(g, 2780, 620, .9); boxStack(g, 640, 280, .8);
@@ -871,6 +982,25 @@ function drawItemVis(g, it) {
     case 'macaron': OC(0, 0, r, c); disc(g, 0, 0, r * .74, lt(c, .4)); F(0, 0, r * .8); break;
     case 'perfume': RR(-hw, -hh, s[0], s[1], c, 8); OC(0, -s[1] * .18, s[0] * .26, [1,.88,.4]); disc(g, 0, -s[1] * .18, s[0] * .1, WHITE); F(0, s[1] * .2, s[0] * .7); break;
     case 'bottle': RR(-hw, -hh, s[0] - 12, s[1], c, 10); RR(-s[0] * .15, -hh, s[0] * .3, s[1], [1,.45,.5], 3); RR(hw - 13, -s[1] * .3, 13, s[1] * .6, [.25,.5,.95], 4); break;
+    case 'apple': OC(0, 0, r * .95, c); ln(g, 0, -r * .7, r * .12, -r * 1.12, [.45,.28,.15], 4); ell(g, r * .36, -r * .98, r * .26, r * .13, [.45,.78,.35]); disc(g, -r * .42, -r * .42, r * .14, WHITE, .65); F(0, r * .05, r * .85); break;
+    case 'tomato': OC(0, 0, r * .95, c); for (let i = 0; i < 5; i++) { const a = i / 5 * 6.2832 - 1.57; ln(g, 0, -r * .5, Math.cos(a) * r * .42, -r * .5 + Math.sin(a) * r * .3, [.35,.7,.3], 5); } F(0, r * .15, r * .8); break;
+    case 'carrot': for (const k of [-1, 0, 1]) ln(g, -hw + 10, 0, -hw - 8, k * 9, [.4,.75,.35], 6); OP([[hw, 0], [-hw + 14, -hh], [-hw + 4, 0], [-hw + 14, hh]], c); for (const x of [-.12, .1]) ln(g, s[0] * x, -hh * .5, s[0] * x + 4, hh * .1, dk(c, .25), 2.5); break;
+    case 'egg': OP(Array.from({length: 12}, (_, i) => { const a = i / 12 * 6.2832, q = r * (i % 3 ? .98 : .8); return [Math.cos(a) * q, Math.sin(a) * q]; }), c); OC(0, 0, r * .46, [1,.78,.2]); F(0, 0, r * .52); break;
+    case 'bread': RR(-hw, -hh, s[0], s[1], [.8,.52,.25], 14); rrect(g, -hw + 6, -hh + 6, s[0] - 12, s[1] - 12, 10, c, null); F(0, 0, s[0] * .5); break;
+    case 'onigiri': OP([[0, -r], [r * .3, -r * .82], [r * .98, r * .5], [r * .72, r * .82], [-r * .72, r * .82], [-r * .98, r * .5], [-r * .3, -r * .82]], c); rrect(g, -r * .36, r * .3, r * .72, r * .5, 3, [.15,.2,.18], null); F(0, -r * .1, r * .7); break;
+    case 'plate': OC(0, 0, r, c); disc(g, 0, 0, r * .72, dk(c, .1)); disc(g, 0, 0, r * .66, lt(c, .35)); F(0, 0, r * .7); break;
+    case 'milk': RR(-hw, -hh, s[0], s[1], c, 5); g.fillStyle = rgba([.35,.65,.95]); g.fillRect(-hw + 2, -hh + 2, s[0] - 4, s[1] * .26); ln(g, -hw + 4, -hh + s[1] * .14, hw - 4, -hh + s[1] * .14, WHITE, 2.5); F(0, s[1] * .16, s[0] * .75); break;
+    case 'pan': ln(g, r * .7, 0, r * 1.6, 0, OL, 15); ln(g, r * .7, 0, r * 1.55, 0, [.75,.45,.28], 9); OC(0, 0, r * .92, c); disc(g, 0, 0, r * .72, lt(c, .16)); for (const k of [-1, 1]) disc(g, k * r * .24, -r * .05, r * .08, WHITE); arc(g, 0, r * .12, r * .13, .25, 2.89, WHITE, 2.5); break;
+    case 'pot': for (const k of [-1, 1]) RR(k * r * .98 - 9, -11, 18, 22, dk(c, .2), 6); OC(0, 0, r * .92, c); disc(g, 0, 0, r * .74, lt(c, .22)); OC(0, -r * .42, r * .13, [.3,.3,.35]); F(0, r * .1, r * .75); break;
+    case 'duck': OC(0, r * .12, r * .85, c); OC(r * .1, -r * .42, r * .52, c); OP([[r * .55, -r * .52], [r * 1.02, -r * .34], [r * .55, -r * .16]], [1,.55,.2]); if (ex) { ln(g, r * .12, -r * .6, r * .34, -r * .44, OL, 2.5); ln(g, r * .12, -r * .36, r * .34, -r * .48, OL, 2.5); } else disc(g, r * .24, -r * .5, r * .09, OL); arc(g, -r * .2, r * .2, r * .32, .2, 2.4, dk(c, .22), 3.5); break;
+    case 'soap': RR(-hw, -hh, s[0], s[1], c, 14); rrect(g, -hw + 7, -hh + 6, s[0] - 14, s[1] - 12, 9, lt(c, .4), null); disc(g, hw - 4, -hh + 2, 7, WHITE, .85); disc(g, hw + 5, -hh + 9, 5, WHITE, .75); F(0, 0, s[0] * .42); break;
+    case 'shampoo': RR(-7, -hh - 9, 14, 16, [.95,.95,.98], 3); RR(-hw, -hh + 4, s[0], s[1] - 4, c, 9); RR(-hw + 5, -s[1] * .08, s[0] - 10, s[1] * .42, [1,1,1], 5); F(0, s[1] * .12, s[0] * .62); break;
+    case 'sponge': RR(-hw, -hh, s[0], s[1], c, 9); for (const [x, y] of [[-.36, -.25], [.32, -.3], [-.3, .3], [.38, .22]]) disc(g, s[0] * x, s[1] * y, 3.4, dk(c, .22)); F(0, 0, s[0] * .42); break;
+    case 'towel': RR(-hw, -hh, s[0], s[1], c, 12); for (const x of [-.3, .3]) { g.fillStyle = rgba([.45,.7,.95], .7); g.fillRect(s[0] * x - 3, -hh + 2, 6, s[1] - 4); } F(0, 0, s[0] * .36); break;
+    case 'bucket': OC(0, 0, r, c); arc(g, 0, 0, r * .88, 0, 6.2832, dk(c, .22), 4); disc(g, 0, 0, r * .72, dk(c, .14)); F(0, 0, r * .75); break;
+    case 'roll': OC(0, 0, r, c); disc(g, 0, 0, r * .8, [.94,.95,.98]); F(0, r * .12, r * .8); disc(g, 0, -r * .42, r * .2, [.7,.55,.4]); break;
+    case 'brush': RR(-hw, -hh * .6, s[0], s[1] * .6, c, 5); RR(hw - 24, -hh - 4, 22, 11, WHITE, 3); break;
+    case 'basket': OC(0, 0, r, c); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832; ln(g, Math.cos(a) * r * .72, Math.sin(a) * r * .72, Math.cos(a) * r * .96, Math.sin(a) * r * .96, dk(c, .3), 3); } disc(g, 0, 0, r * .7, lt(c, .35)); F(0, 0, r * .75); break;
     case 'can': OC(0, 0, r, c); disc(g, 0, 0, r * .78, lt(c, .25)); F(0, 0, r * .78); break;
     case 'box': RR(-hw, -hh, s[0], s[1], c, 6); g.strokeStyle = rgba(dk(c, .12)); g.lineWidth = 2; g.strokeRect(-s[0] * .4, -s[1] * .4, s[0] * .8, s[1] * .8); F(0, 0, s[0] * .5); break;
     case 'cup': OC(0, 0, r, c); arc(g, 0, 0, r * .8, 0, 6.2832, [1,.35,.25], r * .3); disc(g, 0, 0, r * .58, [.88,.88,.92]); F(0, 0, r * .7); break;
@@ -1107,7 +1237,7 @@ function freePosition(avoidView) {
     let ok = true;
     for (const f of G.blocks) if (f.alive && x > f.x - 34 && x < f.x + f.w + 34 && y > f.top - 34 && y < f.y + f.h + 34) { ok = false; break; }
     if (ok && Math.hypot(x - G.bin.x, y - G.bin.y) < 130 * BIN_S) ok = false;
-    if (ok) for (const o of G.gims) if (o.type !== 'mouse' && Math.hypot(x - o.x, y - o.y) < o.r + 50) { ok = false; break; }
+    if (ok) for (const o of G.gims) if (o.type !== 'mouse' && o.type !== 'bubble' && Math.hypot(x - o.x, y - o.y) < o.r + 50) { ok = false; break; }
     if (ok && !avoidView && Math.hypot(x - G.ham.cx, y - G.ham.cy) < 170) ok = false;
     if (ok && !avoidView) for (const it of G.items) if (Math.hypot(it.x - x, it.y - y) < 54) { ok = false; break; }
     if (ok) return [x, y];
@@ -1162,12 +1292,15 @@ function onImpact(it, strength, kind) {
   if (strength > .55) starburst(it.x, it.y, 18 + 22 * strength);
   if (kind === 1 && strength > .3) addCombo(1);
 }
+/* 打ち上げ。空中のゴミは打ち上げ直さない（連続で当たると、はるか上空へ行って戻らなくなるため） */
+const LIFT_Z = 90;
+function lift(it, vz) { if (it.z < LIFT_Z) it.vz = Math.max(it.vz, vz); }
 /* スイーパー：回転の中心から外へ、弱く押す。カーソルを動かした向きにゴミがまとまって進む */
 function sweep(it, spd, h) {
   if (it.carry) { it.carry.wait = 1.5; dropCarried(it.carry); }
   let ox = it.x - h.cx, oy = it.y - h.cy; const ol = Math.hypot(ox, oy) || 1; ox /= ol; oy /= ol;
   const push = clamp(spd * .13 / Math.sqrt(it.mass), 130, 330);
-  it.vx = ox * push; it.vy = oy * push; it.av = rnd(-1, 1) * 2; it.vz = 60; it.lastHit = G.t; it.squash = .12;
+  it.vx = ox * push; it.vy = oy * push; it.av = rnd(-1, 1) * 2; lift(it, 60); it.lastHit = G.t; it.squash = .12;
   G.kicks++; addCombo(1); Sfx.play('soft', .22, rnd(.9, 1.3)); burst(it.x, it.y, it.color, 3, 110);
 }
 function kick(it, spd, h) {
@@ -1176,7 +1309,7 @@ function kick(it, spd, h) {
   let ox = it.x - h.x, oy = it.y - h.y; const ol = Math.hypot(ox, oy) || 1; ox /= ol; oy /= ol;
   let dx = ox * .55 + h.vx / spd * .45, dy = oy * .55 + h.vy / spd * .45; const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
   const launch = clamp(spd * h.power * .55 / Math.sqrt(it.mass), 260, 2000);
-  it.vx = dx * launch; it.vy = dy * launch; it.av = rnd(-1, 1) * launch * .02; it.vz = launch * .32 + 100 + (h.plane ? launch * .3 : 0); it.lastHit = G.t; it.squash = .35;
+  it.vx = dx * launch; it.vy = dy * launch; it.av = rnd(-1, 1) * launch * .02; lift(it, launch * .32 + 100 + (h.plane ? launch * .3 : 0)); it.lastHit = G.t; it.squash = .35;
   G.kicks++; const strength = launch / 2000; addCombo(1);
   Sfx.play(it.sound, .2 + .8 * strength, rnd(.9, 1.25));
   burst(it.x, it.y, it.color, Math.floor(6 + strength * 12), 200 + 400 * strength); starburst(it.x, it.y, 24 + 34 * strength);
@@ -1222,6 +1355,7 @@ function breakFurniture(f) {
 }
 
 /* ---------- 物理 ---------- */
+const onWet = (x, y) => !!G.st.wet && G.st.wet.some(w => Math.hypot((x - w[0]) / w[2], (y - w[1]) / w[3]) < 1);
 /* 半径rの物が家具や壁にめりこんでいたら [押し出す向きx, y, 長さ] を返す */
 function blockPush(f, x, y, r) {
   if (!f.alive) return null;
@@ -1243,7 +1377,7 @@ function physics(dt) {
       if (it.vz < -150) { const imp = -it.vz; it.vz = imp * .4; if (it.vz < 80) it.vz = 0; it.squash = Math.max(it.squash, clamp(imp / 1500, .1, .35)); const s = clamp(imp / 800, 0, 1); if (s > .15) Sfx.play('bounce', .1 + .5 * s, rnd(.8, 1.3)); }
       else it.vz = 0;
     }
-    const air = it.z > 3, ld = Math.exp(-(air ? .6 : 2.2) * dt), ad = Math.exp(-(air ? .8 : 2) * dt);
+    const air = it.z > 3, ld = Math.exp(-(air ? .6 : onWet(it.x, it.y) ? .35 : 2.2) * dt), ad = Math.exp(-(air ? .8 : 2) * dt);
     it.vx *= ld; it.vy *= ld; it.av *= ad; it.x += it.vx * dt; it.y += it.vy * dt; it.ang += it.av * dt;
     const rr = it.cr; let hit = 0;
     if (it.x < ROOM.x + rr) { it.x = ROOM.x + rr; if (it.vx < 0) { hit = Math.max(hit, -it.vx); it.vx = -it.vx * .35; } }
@@ -1255,7 +1389,7 @@ function physics(dt) {
       const [nx, ny, pen] = p; it.x += nx * pen; it.y += ny * pen; const vn = it.vx * nx + it.vy * ny;
       if (vn < 0) { it.vx -= 1.3 * vn * nx; it.vy -= 1.3 * vn * ny; hit = Math.max(hit, -vn); }
     }
-    if (hit > 220) { it.vz = Math.max(it.vz, hit * .2); it.squash = Math.max(it.squash, clamp(hit / 3000, .1, .3)); onImpact(it, clamp(hit / 1400, 0, 1), 0); }
+    if (hit > 220) { lift(it, hit * .2); it.squash = Math.max(it.squash, clamp(hit / 3000, .1, .3)); onImpact(it, clamp(hit / 1400, 0, 1), 0); }
   }
   for (let i = 0; i < L.length; i++) {
     const a = L[i]; if (a.gone || a.carry) continue;
@@ -1268,7 +1402,7 @@ function physics(dt) {
       const vn = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
       if (vn < 0) {
         const jn = -(1.35) * vn / (ia + ib); a.vx -= jn * ia * nx; a.vy -= jn * ia * ny; b.vx += jn * ib * nx; b.vy += jn * ib * ny;
-        if (-vn > 220) { const s = clamp(-vn / 1400, 0, 1); a.vz = Math.max(a.vz, -vn * .2); b.vz = Math.max(b.vz, -vn * .2); onImpact(a, s, 1); }
+        if (-vn > 220) { const s = clamp(-vn / 1400, 0, 1); lift(a, -vn * .2); lift(b, -vn * .2); onImpact(a, s, 1); }
       }
     }
   }
@@ -1277,13 +1411,16 @@ function physics(dt) {
 /* ---------- ステージの妨害ギミック（クリアの条件には数えない） ----------
    robot：ゴミを左へ押し戻しながら走る。蹴ると吹っ飛んで目を回す
    pad  ：ゴミをはね返すクッション
+   fan  ：風でゴミを吹き戻す。蹴ると向きが変わり、追い風にもなる
+   bubble：シャボン玉。軽いゴミを包んで運び、割ると中身が飛び出す
    mouse：ゴミをかついで逃げる。蹴ると落とす */
 const PADS = [[1520, 800], [1980, 420], [2230, 830]];
+const FAN_LEN = 900, FAN_HALF = .34, BUBBLE_R = 50;
 const ROBOT_SPEED = 170, MOUSE_SPEED = 215, ROBOT_STUN = 6, MOUSE_STUN = 5;
 function buildGims() {
   const mk = (type, x, y, r) => ({type, x, y, r, vx: 0, vy: 0, z: 0, vz: 0, a: Math.random() * 6.2832, spin: 0, stun: 0, think: 0, hitT: -9, squash: 0, item: null, wait: rnd(0, 2), walk: 0});
   const k = G.st.gimmick;
-  G.gims = k === 'robot' ? [mk('robot', 1900, 700, 58)] : k === 'pad' ? PADS.map(p => mk('pad', p[0], p[1], 66)) : k === 'mouse' ? [[2150, 300], [1760, 640], [2300, 720]].map(p => mk('mouse', p[0], p[1], 45)) : [];
+  G.gims = k === 'robot' ? [mk('robot', 1900, 700, 58)] : k === 'pad' ? PADS.map(p => mk('pad', p[0], p[1], 66)) : k === 'fan' ? [Object.assign(mk('fan', 2330, 330, 52), {a: 2.75, base: 2.75})] : k === 'bubble' ? [0, 1, 2, 3].map(i => Object.assign(mk('bubble', 1350, 520, BUBBLE_R), {hide: 1 + i * 1.6})) : k === 'mouse' ? [[2150, 300], [1760, 640], [2300, 720]].map(p => mk('mouse', p[0], p[1], 45)) : [];
 }
 /* 壁・家具・ゴミ箱からはみ出さないようにする。ぶつかったら向きの法線を返す */
 function gimBlock(o) {
@@ -1295,14 +1432,21 @@ function gimBlock(o) {
   return hit;
 }
 function dropCarried(o) { if (o.item) { o.item.carry = null; o.item = null; } }
+function popBubble(o) {
+  const it = o.item; dropCarried(o); o.hide = rnd(2.5, 4.5); addCombo(1); Sfx.play('bounce', .8, 2.4); Sfx.play('soft', .4, 1.8);
+  for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832; G.parts.push({x: o.x + Math.cos(a) * o.r, y: o.y - 40 + Math.sin(a) * o.r, vx: Math.cos(a) * 170, vy: Math.sin(a) * 170, life: .45, age: 0, size: 6, col: [.8,.95,1], grav: 200, rot: 0, vr: 0, sq: false}); }
+  if (it) { it.vz = 60; floatText('ぱちん！', o.x, o.y - 90, [.7,.95,1], 46); }
+}
 function kickGim(o, hm, spd) {
   o.hitT = G.t; const dx = o.x - hm.x, dy = o.y - hm.y, l = Math.hypot(dx, dy) || 1;
+  if (o.type === 'bubble') return popBubble(o);
   if (G.sweep) { const cx = o.x - hm.cx, cy = o.y - hm.cy, c = Math.hypot(cx, cy) || 1; o.x += cx / c * 14; o.y += cy / c * 14; o.a = Math.atan2(cy, cx); if (o.type === 'mouse') { dropCarried(o); o.wait = 1.5; } Sfx.play('soft', .3, 1.2); return; }   // スイーパー：そっと押しのける
   const v = clamp(spd * hm.power * .65, 800, 1900); o.vx = (dx / l * .6 + hm.vx / spd * .4) * v; o.vy = (dy / l * .6 + hm.vy / spd * .4) * v;
   o.vz = 420; o.spin = rnd(9, 15) * (Math.random() < .5 ? -1 : 1); o.squash = .3; const robot = o.type === 'robot'; o.stun = robot ? ROBOT_STUN : MOUSE_STUN;
+  if (o.type === 'fan') { o.stun = 2.5; o.vx *= .55; o.vy *= .55; }
   dropCarried(o); addCombo(3); starburst(o.x, o.y, 70); burst(o.x, o.y, robot ? [.6,.9,1] : [.7,.75,.95], 14, 480);
   Sfx.play(robot ? 'clink' : 'soft', .9, robot ? .7 : 1.4); Sfx.play('boing', .6, robot ? .8 : 2.3);
-  floatText(robot ? 'ピピーッ！？' : 'チューーッ！', o.x, o.y - 80, robot ? [.6,.95,1] : [1,.75,.85], 54);
+  floatText(robot ? 'ピピーッ！？' : o.type === 'fan' ? 'ぐるんっ！' : 'チューーッ！', o.x, o.y - 80, robot ? [.6,.95,1] : [1,.75,.85], 54);
 }
 function updateGims(dt) {
   const g = G; if (!g.gims.length) return;
@@ -1320,15 +1464,37 @@ function updateGims(dt) {
       }
       continue;
     }
+    if (o.type === 'bubble') {
+      if (o.hide > 0) { if (going) o.hide -= dt; if (o.hide <= 0) { o.x = rnd(1050, 1650); o.y = 520; o.a = Math.random() < .5 ? -1.57 + rnd(-.8, .8) : 1.57 + rnd(-.8, .8); o.walk = 0; } continue; }
+      if (!going) continue;
+      o.walk += dt; o.think -= dt; if (o.item && (o.item.gone || o.item.dead)) dropCarried(o);
+      if (o.think <= 0) { o.think = rnd(1, 2.2); o.to = o.item ? Math.PI + rnd(-.9, .9) : Math.random() * 6.2832; }
+      let da = (o.to || 0) - o.a; da = Math.atan2(Math.sin(da), Math.cos(da)); o.a += clamp(da, -1.6 * dt, 1.6 * dt);
+      const v = o.item ? 120 : 95; o.x = clamp(o.x + Math.cos(o.a) * v * dt, ROOM.x + 60, ROOM.r - 330); o.y = clamp(o.y + Math.sin(o.a) * v * dt, ROOM.y + 60, ROOM.b - 60);
+      if (o.item) { o.wait += dt; if (o.wait > 7) { popBubble(o); continue; } }
+      else if (live.length > 5) for (const it of live) if (!it.carry && !it.lucky && it.mass <= 1 && it.z < 30 && Math.hypot(it.x - o.x, it.y - o.y) < 34) { o.item = it; it.carry = o; o.wait = 0; Sfx.play('boing', .25, 2); break; }
+      if (o.item) { const it = o.item; it.x = o.x; it.y = o.y; it.z = 70 + Math.sin(o.walk * 2.4) * 8; it.vx = it.vy = it.vz = 0; it.av = 0; it.ang += dt * .8; }
+      continue;
+    }
     // 蹴られて飛んでいる間
     o.vz -= 1500 * dt; o.z = Math.max(0, o.z + o.vz * dt); if (o.z === 0 && o.vz < 0) o.vz = o.vz < -160 ? -o.vz * .4 : 0;
     const flying = Math.hypot(o.vx, o.vy) > 60, fr = Math.exp(-1.7 * dt); o.vx *= fr; o.vy *= fr; o.spin *= Math.exp(-1.2 * dt);
     if (flying || o.stun > 0) {
+      o.spun = true;
       o.x += o.vx * dt; o.y += o.vy * dt; o.a += o.spin * dt; o.stun = Math.max(0, o.stun - dt);
       const n = gimBlock(o); if (n) { const vn = o.vx * n[0] + o.vy * n[1]; if (vn < 0) { o.vx -= 1.7 * vn * n[0]; o.vy -= 1.7 * vn * n[1]; if (vn < -250) { Sfx.play('thump', .5, 1.2); starburst(o.x - n[0] * o.r, o.y - n[1] * o.r, 40); } } }
       if (flying) for (const it of live) {       // 飛んでいる本体もゴミを蹴散らす
         const dx = it.x - o.x, dy = it.y - o.y, d = Math.hypot(dx, dy) || 1, sp = Math.hypot(o.vx, o.vy);
         if (sp > 200 && it.z < 60 && d < o.r + it.cr && g.t - it.lastHit > .15) { it.lastHit = g.t; it.vx = dx / d * sp * .9; it.vy = dy / d * sp * .9; it.vz = 220; it.av = rnd(-10, 10); addCombo(1); onImpact(it, .5, 0); }
+      }
+    } else if (o.type === 'fan') {
+      if (o.spun) { o.spun = false; o.base = o.a; o.walk = 0; }
+      o.walk += dt; o.a = o.base + Math.sin(o.walk * .9) * .45; o.think += dt;
+      const ca = Math.cos(o.a), sa = Math.sin(o.a);
+      for (const it of live) {
+        const dx = it.x - o.x, dy = it.y - o.y, d = Math.hypot(dx, dy) || 1; if (d < o.r + it.cr && it.z < 40) { it.x += dx / d * (o.r + it.cr - d); it.y += dy / d * (o.r + it.cr - d); }
+        if (!going || d > FAN_LEN || (dx * ca + dy * sa) / d < Math.cos(FAN_HALF)) continue;
+        const f = 1250 * (1 - d / FAN_LEN * .7) / Math.sqrt(Math.max(it.mass, .4)) * dt; it.vx += ca * f; it.vy += sa * f; it.av += rnd(-6, 6) * dt;
       }
     } else if (o.type === 'robot') {
       if (going) {
@@ -1368,7 +1534,7 @@ function updateGims(dt) {
 /* ハムスターがギミックに当たったか */
 function hitGims(hm, spd) {
   if (spd <= 300) return;
-  for (const o of G.gims) if (o.type !== 'pad' && G.t - o.hitT > (G.sweep ? .1 : .35) && Math.hypot(o.x - hm.x, o.y - hm.y) < hm.body_r * 1.5 + o.r) kickGim(o, hm, spd);
+  for (const o of G.gims) if (o.type !== 'pad' && !(o.hide > 0) && G.t - o.hitT > (G.sweep ? .1 : .35) && Math.hypot(o.x - hm.x, o.y - hm.y) < hm.body_r * 1.5 + o.r) kickGim(o, hm, spd);
 }
 function drawGim(g, o) {
   const w = Math.sin(performance.now() * .03) * o.squash, y = o.y - o.z * .55, dizzy = o.stun > 0;
@@ -1378,9 +1544,21 @@ function drawGim(g, o) {
     for (let i = 0; i < 8; i++) { const a = i / 8 * 6.2832; ln(g, Math.cos(a) * 14, Math.sin(a) * 14, Math.cos(a) * (o.r - 6), Math.sin(a) * (o.r - 6), [.88,.42,.66], 3); }
     disc(g, 0, 0, o.r * .62, [1,.8,.9]); disc(g, -14, -4, 5, OL); disc(g, 14, -4, 5, OL); arc(g, 0, 4, 9, .2, 2.94, OL, 3); disc(g, -26, 6, 6, [1,.5,.65], .6); disc(g, 26, 6, 6, [1,.5,.65], .6); g.restore(); return;
   }
+  if (o.type === 'bubble') {
+    if (o.hide > 0) return; const by = o.y - 40 + Math.sin(o.walk * 2.4) * 6, R = o.r * (1 + Math.sin(o.walk * 5) * .03); ell(g, o.x + 6, o.y + 14, R * .7, R * .3, [0,0,0], .14);
+    disc(g, o.x, by, R, [.75,.93,1], .3); arc(g, o.x, by, R, 0, 6.2832, [.45,.72,.92], 3.5, .9); arc(g, o.x, by, R - 7, 3.4, 4.5, WHITE, 7, .9); arc(g, o.x, by, R - 7, .5, 1.1, [1,.75,.9], 5, .8); disc(g, o.x + R * .4, by - R * .45, 5, WHITE, .9); return;
+  }
+  if (o.type === 'fan' && !dizzy && Math.hypot(o.vx, o.vy) < 60) {      // 風の見た目
+    for (let i = 0; i < 9; i++) { const k = (performance.now() * .0011 + i / 9) % 1, a = o.a + ((i * .37) % 1 - .5) * FAN_HALF * 1.7, d0 = o.r + 20 + k * (FAN_LEN - 120), ca = Math.cos(a), sa = Math.sin(a); ln(g, o.x + ca * d0, o.y + sa * d0, o.x + ca * (d0 + 70), o.y + sa * (d0 + 70), WHITE, 6, .75 * Math.sin(k * 3.1416)); ln(g, o.x + ca * d0, o.y + sa * d0 + 5, o.x + ca * (d0 + 70), o.y + sa * (d0 + 70) + 5, [.35,.65,.85], 2, .6 * Math.sin(k * 3.1416)); }
+  }
   ell(g, o.x + 8 + o.z * .1, o.y + 12, o.r * 1.02, o.r * .7, [0,0,0], .28);
   g.save(); g.translate(o.x, y); g.scale(1 + w, 1 - w);
-  if (o.type === 'robot') {
+  if (o.type === 'fan') {
+    const r = o.r, sp = performance.now() * (dizzy ? .004 : .02); odisc(g, 0, 6, r * .62, [.85,.88,.94], 4); g.save(); g.rotate(o.a);
+    rrect(g, -r * .5, -r * .3, r * .5, r * .6, 10, [.95,.97,1], OL, 4); rrect(g, r * .02, -r * 1.02, r * .52, r * 2.04, 22, [.55,.85,.95], OL, 4);
+    for (let i = 0; i < 4; i++) { const q = Math.sin(sp + i * 1.57); ell(g, r * .28, q * r * .72, r * .14, r * .24, [1,1,1], .85); } for (let i = -3; i <= 3; i++) ln(g, r * .06, i * r * .28, r * .5, i * r * .28, OL, 1.8, .55); odisc(g, r * .28, 0, r * .15, [1,.8,.3], 3); g.restore();
+    for (const k of [-1, 1]) if (dizzy) { ln(g, k * 11 - 5, -5, k * 11 + 5, 5, OL, 3); ln(g, k * 11 + 5, -5, k * 11 - 5, 5, OL, 3); } else disc(g, k * 9 - Math.cos(o.a) * 14, -Math.sin(o.a) * 14, 4, OL);
+  } else if (o.type === 'robot') {
     const r = o.r; disc(g, 0, 7, r + 4, OL); disc(g, 0, 7, r, [.55,.6,.7]); disc(g, 0, 0, r + 4, OL); disc(g, 0, 0, r, [.93,.95,.98]);
     g.save(); g.rotate(o.a); arc(g, 0, 0, r - 9, -.9, .9, [.35,.75,.95], 8); g.restore();
     disc(g, 0, 0, r * .56, [.2,.25,.35]); const ex = dizzy ? 0 : Math.cos(o.a) * 6, ey = dizzy ? 0 : Math.sin(o.a) * 6;
@@ -1590,6 +1768,25 @@ function drawSwoosh(g) {
   }
   disc(g, h.cx, h.cy, 9, OL); disc(g, h.cx, h.cy, 6.5, [1,.4,.5]); disc(g, h.cx - 2, h.cy - 2, 2.2, WHITE);
 }
+/* クリアモード：最後の数個になったら、残ったゴミと家具の場所を矢印とキラキラで教える */
+const LAST_N = 5;
+function drawLastGuide(g) {
+  if (G.mode !== 'clear' || G.cleared || !G.timerOn) return;
+  const L = G.items.filter(i => !i.gone).map(i => [i.x, i.y - i.z * .55, i.r]).concat(G.furn.filter(f => f.alive).map(f => [f.x + f.w / 2, f.y + f.h * .35, 60]));
+  if (!L.length || L.length > LAST_N) return;
+  const t = performance.now() * .005, ox = G.camX - VIEW.w / 2, used = [];
+  for (const [wx, wy, r] of L) {
+    const x = wx - ox;
+    if (x > 50 && x < VIEW.w - 50) {
+      const up = wy - r - 150 > 110 ? 1 : -1, y = wy - up * (r + 26 + Math.abs(Math.sin(t)) * 20);
+      poly(g, [[x, y], [x - 34, y - up * 38], [x - 14, y - up * 38], [x - 14, y - up * 74], [x + 14, y - up * 74], [x + 14, y - up * 38], [x + 34, y - up * 38]], [1,.5,.65], OL, 6);
+      for (let i = 0; i < 5; i++) { const a = t * .5 + i * 1.257, R = r + 26, q = 7 + 8 * Math.abs(Math.sin(t * 1.3 + i)); poly(g, Array.from({length: 8}, (_, j) => { const b = j / 8 * 6.2832, k = j % 2 ? q * .3 : q; return [x + Math.cos(a) * R + Math.cos(b) * k, wy + Math.sin(a) * R + Math.sin(b) * k]; }), [1,1,.75], [.9,.6,.2], 1.5); }
+    } else {
+      const side = x > VIEW.w / 2 ? 1 : -1, edge = side > 0 ? VIEW.w : 0; let y = clamp(wy, 210, side > 0 ? 700 : 780); while (used.some(u => u[0] === side && Math.abs(u[1] - y) < 74)) y = y > 290 ? y - 76 : y + 380; used.push([side, y]);
+      const X = d => edge - side * (d + 8 + Math.abs(Math.sin(t)) * 14); poly(g, [[X(0), y], [X(46), y - 36], [X(46), y - 15], [X(92), y - 15], [X(92), y + 15], [X(46), y + 15], [X(46), y + 36]], [1,.5,.65], OL, 6);
+    }
+  }
+}
 /* ゴミ箱が画面の外にあるとき、その方向を矢印で教える */
 function drawBinGuide(g) {
   const sx = G.bin.x - (G.camX - VIEW.w / 2), side = sx > VIEW.w - 20 ? 1 : (sx < 20 ? -1 : 0); if (!side) return;
@@ -1618,8 +1815,9 @@ function render() {
   for (const it of G_.items) { if (it.gone) continue; const ss = clamp(1 - it.z / 1100, .5, 1); g.save(); g.translate(it.x + 6 + it.z * .1, it.y + 9 + it.z * .04); g.scale(ss, ss * .6); disc(g, 0, 0, it.r, [0,0,0], .3 * clamp(1 - it.z / 700, .35, 1)); g.restore(); }
   for (const o of G_.gims) if (o.type === 'pad') drawGim(g, o);
   for (const it of G_.items) if (it.z <= 25) drawItem(g, it);
-  for (const o of G_.gims) if (o.type !== 'pad') drawGim(g, o);
+  for (const o of G_.gims) if (o.type !== 'pad' && o.type !== 'bubble') drawGim(g, o);
   for (const it of G_.items) if (it.z > 25) drawItem(g, it);
+  for (const o of G_.gims) if (o.type === 'bubble') drawGim(g, o);
   drawFX(g); drawSwoosh(g); { const a = G_.ham, c = G_.buddy; if (a.y <= c.y) { a.draw(g); c.draw(g); } else { c.draw(g); a.draw(g); } }
   for (const p of G_.parts) {
     const a = 1 - p.age / p.life; g.globalAlpha = a;
@@ -1647,7 +1845,7 @@ function render() {
   const pulse = .25 + .2 * Math.sin(performance.now() * .006);
   if (G_.camX < WORLD_W - VIEW.w / 2 - 5) textOL(g, '▶', VIEW.w - 36, VIEW.h / 2, 64, WHITE, OL, 8), 0;
   if (G_.camX > VIEW.w / 2 + 5) textOL(g, '◀', 36, VIEW.h / 2, 64, WHITE, OL, 8);
-  drawBinGuide(g);
+  drawLastGuide(g); drawBinGuide(g);
   g.globalAlpha = 1;
   if (G_.combo >= 3) {
     const sc = 1 + Math.min(G_.combo * .01, .3); g.save(); g.translate(VIEW.w - 40, 150); g.rotate(Math.sin(G_.t * 22) * .045); g.scale(sc, sc); textOL(g, `${G_.combo} HIT!`, 0, 0, 64, [1,.6,.2], OL, 13, 'right'); g.restore();
