@@ -1795,11 +1795,18 @@ function drawSwoosh(g) {
 }
 /* クリアモード：最後の数個になったら、残ったゴミと家具の場所を矢印とキラキラで教える */
 const LAST_N = 5;
+/* 画面の端の矢印を、上から順に間をあけて並べる（くり返し回数が決まっているので、必ず終わる） */
+function stackArrows(ys, top, bottom) {
+  const a = ys.map(y => clamp(y, top, bottom)).sort((p, q) => p - q), gap = Math.min(76, (bottom - top) / Math.max(1, a.length - 1));
+  for (let i = 1; i < a.length; i++) a[i] = Math.max(a[i], a[i - 1] + gap);
+  for (let i = a.length - 1, lim = bottom; i >= 0; i--, lim -= gap) a[i] = Math.min(a[i], lim);
+  return a;
+}
 function drawLastGuide(g) {
   if (G.mode !== 'clear' || G.cleared || !G.timerOn) return;
   const L = G.items.filter(i => !i.gone).map(i => [i.x, i.y - i.z * .55, i.r]).concat(G.furn.filter(f => f.alive).map(f => [f.x + f.w / 2, f.y + f.h * .35, 60]));
   if (!L.length || L.length > LAST_N) return;
-  const t = performance.now() * .005, ox = G.camX - VIEW.w / 2, used = [];
+  const t = performance.now() * .005, ox = G.camX - VIEW.w / 2, off = {'-1': [], '1': []};
   for (const [wx, wy, r] of L) {
     const x = wx - ox;
     if (x > 50 && x < VIEW.w - 50) {
@@ -1807,9 +1814,12 @@ function drawLastGuide(g) {
       poly(g, [[x, y], [x - 34, y - up * 38], [x - 14, y - up * 38], [x - 14, y - up * 74], [x + 14, y - up * 74], [x + 14, y - up * 38], [x + 34, y - up * 38]], [1,.5,.65], OL, 6);
       for (let i = 0; i < 5; i++) { const a = t * .5 + i * 1.257, R = r + 26, q = 7 + 8 * Math.abs(Math.sin(t * 1.3 + i)); poly(g, Array.from({length: 8}, (_, j) => { const b = j / 8 * 6.2832, k = j % 2 ? q * .3 : q; return [x + Math.cos(a) * R + Math.cos(b) * k, wy + Math.sin(a) * R + Math.sin(b) * k]; }), [1,1,.75], [.9,.6,.2], 1.5); }
     } else {
-      const side = x > VIEW.w / 2 ? 1 : -1, edge = side > 0 ? VIEW.w : 0; let y = clamp(wy, 210, side > 0 ? 700 : 780); while (used.some(u => u[0] === side && Math.abs(u[1] - y) < 74)) y = y > 290 ? y - 76 : y + 380; used.push([side, y]);
-      const X = d => edge - side * (d + 8 + Math.abs(Math.sin(t)) * 14); poly(g, [[X(0), y], [X(46), y - 36], [X(46), y - 15], [X(92), y - 15], [X(92), y + 15], [X(46), y + 15], [X(46), y + 36]], [1,.5,.65], OL, 6);
+      off[x > VIEW.w / 2 ? 1 : -1].push(wy);
     }
+  }
+  for (const side of [-1, 1]) for (const y of stackArrows(off[side], 210, side > 0 ? 700 : 780)) {
+    const edge = side > 0 ? VIEW.w : 0, X = d => edge - side * (d + 8 + Math.abs(Math.sin(t)) * 14);
+    poly(g, [[X(0), y], [X(46), y - 36], [X(46), y - 15], [X(92), y - 15], [X(92), y + 15], [X(46), y + 15], [X(46), y + 36]], [1,.5,.65], OL, 6);
   }
 }
 /* ゴミ箱が画面の外にあるとき、その方向を矢印で教える */
@@ -1975,10 +1985,10 @@ canvas.classList.add('menu');
 /* ---------- メインループ ---------- */
 let lastT = performance.now(), acc = 0;
 function frame(now) {
+  requestAnimationFrame(frame);          // 先に次を予約：途中でエラーが起きてもゲームは止まらない
   const dt = Math.min((now - lastT) / 1000, .05); lastT = now;
   if (state === 'menu' || !G) menuFrame(dt);
   else { acc += dt; let n = 0; while (acc >= STEP && n < 8) { update(STEP); acc -= STEP; n++; } if (n >= 8) acc = 0; render(); }
-  requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 window.__hamster = {start(mode, stage, ham) { if (mode) sel.mode = mode; if (stage) sel.stage = stage; if (ham) sel.ham = ham; startGame(); }, get G() { return G; }, get state() { return state; }, inp, sel};
